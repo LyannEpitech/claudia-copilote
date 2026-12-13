@@ -1,6 +1,9 @@
-"""Especes vegetales : valeur de base (millions de credits) et ecart minimal entre prelevements (metres)."""
+"""Especes vegetales : valeur de base (millions de credits) et ecart minimal entre prelevements (metres).
+
+Le jeu francais dit Touradon, le jeu anglais Tussock : les deux noms sont acceptes."""
 VAL = {
     'Bacterium Bullaris': 1.2,
+    'Bacterium Informem': 8.4,
     'Bacterium Cerbrus': 1.7,
     'Frutexa Acus': 7.8,
     'Touradon Cultro': 1.8,
@@ -12,6 +15,7 @@ VAL = {
     'Clypeus Lacrimam': 8.4,
     'Tussock Triticum': 7.8,
     'Touradon Triticum': 7.8,
+    'Tussock Cultro': 1.8,
     'Stratum Tectonicas': 19.0,
 }
 

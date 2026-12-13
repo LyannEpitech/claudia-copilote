@@ -16,7 +16,7 @@ class Ordres(unittest.TestCase):
         o.ESSAI.clear()
         with mock.patch.object(o, 'etat', lambda: dict(Flags=etat | o.NAVIRE, GuiFocus=menu)):
             r = o.ordre(phrase)
-        return r, [(x[0], x[2]) for x in o.ESSAI]
+        return r, [x[0] for x in o.ESSAI]
 
     def test_reconnus(self):
         for phrase, touche in {
@@ -28,17 +28,17 @@ class Ordres(unittest.TestCase):
             'vitesse à 0': 'SetSpeedZero', 'cible le système suivant': 'TargetNextRouteSystem',
             'ouvre la carte de la galaxie': 'GalaxyMapOpen', 'ouvre la carte du système': 'SystemMapOpen'}.items():
             with self.subTest(phrase):
-                self.assertEqual(self.dit(phrase)[1], [(touche, 1)])
+                self.assertEqual(self.dit(phrase)[1], [touche])
 
     def test_transcription_approximative(self):
         for phrase, touche in {'Sautsuivant': 'HyperSuperCombination', 'alume les fares': 'ShipSpotLightToggle',
                                'sort le trin': 'LandingGearToggle', 'groupe suivent': 'CycleFireGroupNext'}.items():
             with self.subTest(phrase):
-                self.assertEqual(self.dit(phrase)[1], [(touche, 1)])
+                self.assertEqual(self.dit(phrase)[1], [touche])
 
     def test_energie(self):
-        self.assertEqual(self.dit('tout aux moteurs')[1], [('ResetPowerDistribution', 1), ('IncreaseEnginesPower', 3)])
-        self.assertEqual(self.dit("équilibre l'énergie")[1], [('ResetPowerDistribution', 1)])
+        self.assertEqual(self.dit('tout aux moteurs')[1], ['IncreaseEnginesPower'])
+        self.assertEqual(self.dit("équilibre l'énergie")[1], ['ResetPowerDistribution'])
 
     def test_refus_sans_touche(self):
         for phrase, etat, menu in [('sors le train', o.TRAIN, 0), ('sors le train', o.SUPER, 0), ('saute', o.MASSE, 0),
@@ -50,7 +50,7 @@ class Ordres(unittest.TestCase):
                 self.assertEqual(touches, [])
 
     def test_saut_en_super_navigation(self):
-        self.assertEqual(self.dit('saut suivant', o.SUPER | o.ARMES)[1], [('HyperSuperCombination', 1)])
+        self.assertEqual(self.dit('saut suivant', o.SUPER | o.ARMES)[1], ['HyperSuperCombination'])
 
     def test_phrases_pour_claudia(self):
         for phrase in ['comment je sors le train ?', 'où est la prochaine étoile', 'combien coûte un dissipateur thermique',
@@ -62,6 +62,15 @@ class Ordres(unittest.TestCase):
         for phrase in ['tire', 'feu', 'tire sur la cible', 'pilote automatique', "pose-toi tout seul", 'attaque']:
             with self.subTest(phrase):
                 self.assertEqual(self.dit(phrase), (None, []))
+
+    def test_un_seul_appui_par_ordre(self):
+        for langue, types in (('fr', o.TYPES), ('en', o.anglais.TYPES)):
+            for phrase in types:
+                with self.subTest(phrase), mock.patch.object(o, 'ESSAI', None), mock.patch.object(o, 'devant', lambda: 1), \
+                        mock.patch.object(o.config, 'LANGUE', langue), mock.patch.object(o.time, 'sleep'), mock.patch.object(o, 'envoi') as envoi, \
+                        mock.patch.object(o, 'etat', lambda: dict(Flags=o.NAVIRE, GuiFocus=0)):
+                    o.ordre(phrase)
+                    self.assertIn(envoi.call_count, (0, 2))  # une touche enfoncee puis relachee, ou rien
 
     def test_jeu_pas_devant(self):
         with mock.patch.object(o, 'ESSAI', None), mock.patch.object(o, 'devant', lambda: None), \

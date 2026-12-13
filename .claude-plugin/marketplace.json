@@ -1,12 +1,12 @@
 {
   "name": "claudia-copilote",
-  "description": "Copilote vocal en français pour Elite Dangerous",
+  "description": "Voice co-pilot for Elite Dangerous, in English and French / Copilote vocal en anglais et en français",
   "owner": { "name": "Contributeurs de claudia-copilote" },
   "plugins": [
     {
       "name": "claudia-copilote",
       "source": "./",
-      "description": "Installe, démarre et anime le copilote vocal Claudia. Windows uniquement."
+      "description": "Installs, starts and runs Claudia, the voice co-pilot. Windows only. / Installe, démarre et anime Claudia. Windows uniquement."
     }
   ]
 }

@@ -4,10 +4,12 @@ N=800  # trames de 50 ms a 16 kHz
 def son(t):
     "Ecriture phonetique grossiere : Claudia, Clodiat, Klaudya donnent tous klodia."
     t=unicodedata.normalize('NFD',t.lower()).encode('ascii','ignore').decode(); t=re.sub('[^a-z]','',t)
-    for a,b in (('eau','o'),('au','o'),('ou','o'),('ph','f'),('ch','k'),('qu','k'),('y','i'),('dj','d'),('dg','d'),('h','')): t=t.replace(a,b)
+    for a,b in (('eau','o'),('au','o'),('aw','o'),('ou','o'),('ph','f'),('ch','k'),('qu','k'),('y','i'),('dj','d'),('dg','d'),('h','')): t=t.replace(a,b)
     t=re.sub('c(?=[ei])','s',t).replace('c','k').replace('q','k'); t=re.sub(r'(.)\1+',r'\1',t)
     return re.sub('[tse]+$','',t) or t
+PIEGES={'cloudy','cloudier','clouds','clouded','colada','claudio'}  # mots anglais trop proches du mot d'appel
 def proche(m):
+    if m.lower() in PIEGES: return False
     k=son(m); return k in ('oktodia','dikloda','kloda') or 5<=len(k)<=8 and difflib.SequenceMatcher(None,k,'klodia').ratio()>=.8
 def reveil(t):
     "Texte qui suit le mot d'appel, cherche dans les trois premiers mots ; None s'il n'y est pas."

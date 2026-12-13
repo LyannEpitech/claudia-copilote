@@ -3,6 +3,7 @@
 #         python -m claudia.navigation.connu veille  -> verifie a chaque nouvelle route et l'annonce
 import json,sys,time,urllib.request,urllib.parse
 from claudia import config
+from claudia.config import tr
 from claudia.navigation.spansh import req
 from claudia.voix.parle import dire
 D=config.jeu('NavRoute.json')
@@ -20,7 +21,7 @@ def verifie():
     R=route()[1:]
     if not R: return None
     N=[s['StarSystem'] for s in R]; K=connus(N)
-    for s in R: print('connu  ' if s['StarSystem'].lower() in K else 'INCONNU',s['StarSystem'],s.get('StarClass'))
+    for s in R: print(tr('connu  ','known  ') if s['StarSystem'].lower() in K else tr('INCONNU','UNKNOWN'),s['StarSystem'],s.get('StarClass'))
     return [n for n in N if n.lower() not in K],len(N)
 if __name__=='__main__':
     sys.stdout.reconfigure(encoding='utf-8')
@@ -34,7 +35,7 @@ if __name__=='__main__':
             vu=c; r=verifie()
             if not r: continue
             I,n=r
-            t=(f"Route vérifiée : {len(I)} système{'s' if len(I)>1 else ''} inconnu{'s' if len(I)>1 else ''} sur {n}." if I else None)
+            t=(tr(f"Route vérifiée : {len(I)} système{'s' if len(I)>1 else ''} inconnu{'s' if len(I)>1 else ''} sur {n}.",f"Route checked: {len(I)} unknown system{'s' if len(I)>1 else ''} out of {n}.") if I else None)
             print(time.strftime('%T'),r,flush=True)
             if t: dire(t)
         except Exception as e: print('erreur',type(e).__name__,e,flush=True)

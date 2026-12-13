@@ -2,6 +2,7 @@
 import calendar,ctypes,json,os,sys,time,tkinter as tk,tkinter.font as tkf
 from math import radians as R,degrees as D,sin,cos,atan2,acos
 from claudia import config
+from claudia.config import tr
 from claudia.affichage import fiche,objectif
 from claudia.journal.especes import COL,VAL
 from claudia.navigation import itin
@@ -109,20 +110,20 @@ def sous_titres():
         x=l.strip()[9:]
         if x.startswith('dit: '): texte=('',x[5:]); fin=time.time()+max(4,len(x)/13)
     if time.time()>fin: texte=None
-def vir(x,n=1): return f'{x:.{n}f}'.replace('.',',')
+def vir(x,n=1): x=f'{x:.{n}f}'; return tr(x.replace('.',','),x)
 def court(n): return n[len(E.sys)+1:] if E.sys and n.startswith(E.sys+' ') else n
 def alertes(s):
     """Bandeau rouge : seulement l'urgence la plus grave."""
     f=s.get('Flags',0); f2=s.get('Flags2',0); t=time.time(); ox=s.get('Oxygen'); pied=f2&1
-    if f>>23&1: return 'INTERCEPTION — gaz à zéro pour te soumettre, puis accélère et fuis'
-    if pied and ox is not None and ox<=.3: return f'OXYGÈNE {ox*100:.0f} % — rentre ou recharge ta batterie'
-    if f2>>7&1: return 'SANTÉ BASSE — utilise un médikit'
-    if not pied and len(E.sur)==4 and E.sur[3]-E.sur[0]<8 and t-E.sur[3]<4: return f"COUPE LA SURCHARGE — elle chauffe et vide le réservoir : {(s.get('Fuel') or {}).get('FuelMain',0):.0f} t"
-    if not pied and f>>20&1: return 'SURCHAUFFE — éloigne-toi de la source de chaleur'
-    if not pied and t-E.attaque<15 and not f>>0&1: return 'TU ES ATTAQUÉ — accélère et saute' if f>>3&1 else 'BOUCLIERS TOMBÉS — fuis maintenant'
-    if not pied and f>>19&1 and not f&1: return 'CARBURANT BAS — recharge sur une étoile K G B F O A M'
-    if f2>>10&1 and pied: return 'FROID EXTRÊME — rentre vite'
-    if f2>>11&1 and pied: return 'CHALEUR EXTRÊME — rentre vite'
+    if f>>23&1: return tr('INTERCEPTION — gaz à zéro pour te soumettre, puis accélère et fuis','INTERDICTION — zero throttle to submit, then boost and run')
+    if pied and ox is not None and ox<=.3: return tr(f'OXYGÈNE {ox*100:.0f} % — rentre ou recharge ta batterie',f'OXYGEN {ox*100:.0f}% — head back or recharge your battery')
+    if f2>>7&1: return tr('SANTÉ BASSE — utilise un médikit','HEALTH LOW — use a medkit')
+    if not pied and len(E.sur)==4 and E.sur[3]-E.sur[0]<8 and t-E.sur[3]<4: return tr(f"COUPE LA SURCHARGE — elle chauffe et vide le réservoir : {(s.get('Fuel') or {}).get('FuelMain',0):.0f} t",f"STOP THE OVERCHARGE — it heats up and drains the tank: {(s.get('Fuel') or {}).get('FuelMain',0):.0f} t")
+    if not pied and f>>20&1: return tr('SURCHAUFFE — éloigne-toi de la source de chaleur','OVERHEATING — move away from the heat source')
+    if not pied and t-E.attaque<15 and not f>>0&1: return tr('TU ES ATTAQUÉ — accélère et saute','UNDER ATTACK — boost and jump') if f>>3&1 else tr('BOUCLIERS TOMBÉS — fuis maintenant','SHIELDS DOWN — run now')
+    if not pied and f>>19&1 and not f&1: return tr('CARBURANT BAS — recharge sur une étoile K G B F O A M','FUEL LOW — scoop from a K G B F O A M star')
+    if f2>>10&1 and pied: return tr('FROID EXTRÊME — rentre vite','EXTREME COLD — head back fast')
+    if f2>>11&1 and pied: return tr('CHALEUR EXTRÊME — rentre vite','EXTREME HEAT — head back fast')
 def mode(s):
     f=s.get('Flags',0); f2=s.get('Flags2',0); sol=s.get('Latitude') is not None; pied=bool(f2&1)
     if pied: return 'pied' if sol else 'station'
@@ -131,19 +132,19 @@ def mode(s):
     if sol: return 'planete'
     return 'croisiere' if f>>4&1 else 'espace'
 def plantes(nom,L):
-    if nom in E.marche: L.append(('texte','Déjà visitée','oui : bonus peu probable' if E.marche[nom] else 'non : bonus ×5 possible',ROUGE if E.marche[nom] else VERT))
+    if nom in E.marche: L.append(('texte',tr('Déjà visitée','Footfall'),tr('oui : bonus peu probable','yes: bonus unlikely') if E.marche[nom] else tr('non : bonus ×5 possible','none: ×5 bonus possible'),ROUGE if E.marche[nom] else VERT))
     b=E.corps.get(nom)
     if b:
         q=[g for g in E.genres[b] if g not in E.faits.get(b,set())]
         mx=lambda g: max([v for k,v in VAL.items() if k.split()[0]==g],default=0)
-        q.sort(key=lambda g:-mx(g)); L.append(('texte','Reste',', '.join(q) if q else 'tout est fait !',BLANC if q else VERT))
-    elif E.bio.get(nom): L.append(('texte','Plantes',f'{E.bio[nom]} signaux : cartographie pour les connaître',BL))
+        q.sort(key=lambda g:-mx(g)); L.append(('texte',tr('Reste','Left'),', '.join(q) if q else tr('tout est fait !','all done!'),BLANC if q else VERT))
+    elif E.bio.get(nom): L.append(('texte',tr('Plantes','Plants'),tr(f'{E.bio[nom]} signaux : cartographie pour les connaître',f'{E.bio[nom]} signals: map it to identify them'),BL))
 def contenu(s):
     """Lignes a afficher selon la situation."""
     L=[]; m=mode(s); f=s.get('Flags',0); nom=s.get('BodyName'); carb=(s.get('Fuel') or {}).get('FuelMain'); t=lambda a,b,c=BLANC:L.append(('texte',a,b,c))
     if f>>11&1 and carb is not None:
         q=carb/E.plein
-        return [('titre','Recharge en cours',f'{q*100:.0f} %'),('texte','Carburant',f'{carb:.0f} / {E.plein:.0f} t',VERT if q>.98 else BLANC),('texte','Chaleur','éloigne-toi un peu !' if f>>20&1 else 'reste sous 60 %',ROUGE if f>>20&1 else GR),('texte','Ensuite','plein fait : saute' if q>.98 else 'ne bouge pas',VERT if q>.98 else GR)]
+        return [('titre',tr('Recharge en cours','Fuel scooping'),f'{q*100:.0f} %'),('texte',tr('Carburant','Fuel'),f'{carb:.0f} / {E.plein:.0f} t',VERT if q>.98 else BLANC),('texte',tr('Chaleur','Heat'),tr('éloigne-toi un peu !','back off a little!') if f>>20&1 else tr('reste sous 60 %','stay below 60%'),ROUGE if f>>20&1 else GR),('texte',tr('Ensuite','Then'),tr('plein fait : saute','tank full: jump') if q>.98 else tr('ne bouge pas','hold still'),VERT if q>.98 else GR)]
     if m=='pied':
         if E.n and E.esp:
             d=None; need=COL.get(E.genre,0)
@@ -151,47 +152,47 @@ def contenu(s):
             L.append(('titre',E.esp,f'{E.n}/3')); L.append(('dist',d,need)); L.append(('code',))
         if E.navire:
             d,c=vers(s,E.navire)
-            if d>25: L.append(('fleche','Vaisseau',d,(c-s.get('Heading',0))%360))
-        elif E.parti: t('Vaisseau','reparti en orbite : A, puis « Rappeler vaisseau »',ROUGE)
+            if d>25: L.append(('fleche',tr('Vaisseau','Ship'),d,(c-s.get('Heading',0))%360))
+        elif E.parti: t(tr('Vaisseau','Ship'),tr('reparti en orbite : A, puis « Rappeler vaisseau »','back in orbit: use "Recall ship"'),ROUGE)
         if E.pied:
             n=int((time.time()-E.pied)/60)
-            if 0<=n<600: t('À pied',f'{n} min'+(' : regarde ta batterie' if n>=10 else ''),OR if n>=10 else GR)
+            if 0<=n<600: t(tr('À pied','On foot'),f'{n} min'+(tr(' : regarde ta batterie',': check your battery') if n>=10 else ''),OR if n>=10 else GR)
         ox=s.get('Oxygen')
-        if ox is not None and ox<.95: t('Oxygène',f'{ox*100:.0f} %',ROUGE if ox<=.3 else OR if ox<=.6 else BLANC)
+        if ox is not None and ox<.95: t(tr('Oxygène','Oxygen'),f'{ox*100:.0f} %',ROUGE if ox<=.3 else OR if ox<=.6 else BLANC)
         plantes(nom,L)
     elif m=='planete':
-        L.append(('titre',court(nom or 'Planète'),''))
+        L.append(('titre',court(nom or tr('Planète','Planet')),''))
         g=E.grav.get(nom); a=s.get('Altitude')
-        if g: t('Gravité',vir(g,2)+' g'+(' : descends doucement !' if g>=1 else ''),ROUGE if g>=1 else BLANC)
+        if g: t(tr('Gravité','Gravity'),vir(g,2)+' g'+(tr(' : descends doucement !',': descend slowly!') if g>=1 else ''),ROUGE if g>=1 else BLANC)
         plantes(nom,L)
-        if a is not None and a<500 and not f>>2&1 and not f>>4&1: t('Atterrir',"sors le train d'atterrissage",OR)
-        elif f>>1&1: t('Posé','prêt à débarquer',VERT)
+        if a is not None and a<500 and not f>>2&1 and not f>>4&1: t(tr('Atterrir','Landing'),tr("sors le train d'atterrissage",'lower the landing gear'),OR)
+        elif f>>1&1: t(tr('Posé','Landed'),tr('prêt à débarquer','ready to disembark'),VERT)
     elif m=='saut':
         c=E.cible; ok=(c.get('StarClass') or '?')[0] in 'KGBFOAM' and c.get('StarClass') not in('AeBe','MS'); n=c.get('RemainingJumpsInRoute')
-        L.append(('titre',c['Name'],'')); t('Étoile',f"{c.get('StarClass','?')} : "+('tu pourras recharger' if ok else 'pas de recharge'),VERT if ok else ROUGE)
-        if n: t('Route',f'{n} saut{"s" if n>1 else ""} restant{"s" if n>1 else ""}')
+        L.append(('titre',c['Name'],'')); t(tr('Étoile','Star'),f"{c.get('StarClass','?')}"+tr(' : ',': ')+(tr('tu pourras recharger','you can scoop') if ok else tr('pas de recharge','no scooping')),VERT if ok else ROUGE)
+        if n: t('Route',tr(f'{n} saut{"s" if n>1 else ""} restant{"s" if n>1 else ""}',f'{n} jump{"s" if n>1 else ""} left'))
     elif m=='croisiere':
         L.append(('titre',E.sys or '',''))
         v=[court(n) for n,x in E.marche.items() if not x and E.bio.get(n) and n.startswith(E.sys or '?')]
-        if v: t('Intactes',' · '.join(v[:4]),VERT)
-        if E.pop is not None: t('Bonus ×5','possible, système sans population' if not E.pop else 'peu probable, système habité',VERT if not E.pop else GR)
-        if not E.pop and not E.scan: t('À faire','balaye le système (honk)',OR)
+        if v: t(tr('Intactes','Untouched'),' · '.join(v[:4]),VERT)
+        if E.pop is not None: t(tr('Bonus ×5','×5 bonus'),tr('possible, système sans population','possible, unpopulated system') if not E.pop else tr('peu probable, système habité','unlikely, populated system'),VERT if not E.pop else GR)
+        if not E.pop and not E.scan: t(tr('À faire','To do'),tr('balaye le système (honk)','scan the system (honk)'),OR)
         q=[(n,c) for n,c in sorted(E.bio.items(),key=lambda x:-x[1]) if not(E.corps.get(n) and set(E.genres[E.corps[n]])<=E.faits.get(E.corps[n],set()))]
-        if q: t('Plantes',' · '.join(f'{court(n)} ({c})' for n,c in q[:4]),BL)
+        if q: t(tr('Plantes','Plants'),' · '.join(f'{court(n)} ({c})' for n,c in q[:4]),BL)
     elif m=='station':
-        if E.vente or E.inconnus: t('À faire','vends tes plantes chez Vista Genomics' if E.vista else 'pas de Vista Genomics ici, garde tes plantes',VERT if E.vista else OR)
+        if E.vente or E.inconnus: t(tr('À faire','To do'),tr('vends tes plantes chez Vista Genomics','sell your samples at Vista Genomics') if E.vista else tr('pas de Vista Genomics ici, garde tes plantes','no Vista Genomics here, keep your samples'),VERT if E.vista else OR)
         g=sum(v for a,v in E.ventes if time.time()-a<43200)
-        if g: t('Gagné',f'{vir(g)} M cr en 12 h',VERT)
-    if m!='pied' and carb is not None and carb/E.plein<.5 and carb>0: t('Carburant',f'{carb/E.plein*100:.0f} %',ROUGE if carb/E.plein<.25 else OR)
+        if g: t(tr('Gagné','Earned'),tr(f'{vir(g)} M cr en 12 h',f'{vir(g)} M cr in 12 h'),VERT)
+    if m!='pied' and carb is not None and carb/E.plein<.5 and carb>0: t(tr('Carburant','Fuel'),f'{carb/E.plein*100:.0f} %',ROUGE if carb/E.plein<.25 else OR)
     if E.pad and not f&1:
-        if not objectif.lire(): t('Plateforme',str(E.pad),VERT)
-        if not f>>2&1: t('Atterrir',"sors le train d'atterrissage",OR)
-    if E.vente or E.inconnus: t('À vendre',f'{vir(E.vente)} M cr'+(f' + {E.inconnus} autre(s)' if E.inconnus else ''),OR)
+        if not objectif.lire(): t(tr('Plateforme','Pad'),str(E.pad),VERT)
+        if not f>>2&1: t(tr('Atterrir','Landing'),tr("sors le train d'atterrissage",'lower the landing gear'),OR)
+    if E.vente or E.inconnus: t(tr('À vendre','To sell'),f'{vir(E.vente)} M cr'+(tr(f' + {E.inconnus} autre(s)',f' + {E.inconnus} more') if E.inconnus else ''),OR)
     if m!='pied':
         o=objectif.lire()
-        if o: t('Objectif',o['station'],OR); t('Étape',objectif.etape(o,E.sys,E.sta,E.pad,s))
+        if o: t(tr('Objectif','Goal'),o['station'],OR); t(tr('Étape','Step'),objectif.etape(o,E.sys,E.sta,E.pad,s))
     r=itin.lire()
-    if r and r['i']<len(r['etapes']) and m!='pied': t(f"Étape {r['i']+1}/{len(r['etapes'])}",r['etapes'][r['i']],BL)
+    if r and r['i']<len(r['etapes']) and m!='pied': t(tr(f"Étape {r['i']+1}/{len(r['etapes'])}",f"Stop {r['i']+1}/{len(r['etapes'])}"),r['etapes'][r['i']],BL)
     return L if len(L)>1 or L and L[0][0]!='titre' else []
 def panneau(L,W,c=None):
     c=c or pc; c.delete('all'); y=12; c.create_rectangle(0,0,W,2000,fill=FOND,outline='',tags='fond'); c.create_rectangle(0,0,3,2000,fill=OR,outline='')
@@ -200,19 +201,19 @@ def panneau(L,W,c=None):
             c.create_text(16,y,text=l[1],anchor='nw',fill=BLANC,font=F(18,'bold')); c.create_text(W-12,y,text=l[2],anchor='ne',fill=OR,font=F(18,'bold')); y+=28
         elif l[0]=='dist':
             d,n=l[1:]
-            if d is None: c.create_text(16,y,text=f'Écart à respecter : {n} m',anchor='nw',fill=GR,font=F(16)); y+=26; continue
+            if d is None: c.create_text(16,y,text=tr(f'Écart à respecter : {n} m',f'Distance to keep: {n} m'),anchor='nw',fill=GR,font=F(16)); y+=26; continue
             ok=d>=n; k=VERT if ok else ROUGE
-            c.create_text(16,y,text=f'{d:.0f} m',anchor='nw',fill=k,font=F(34,'bold')); c.create_text(W-12,y+16,text='prélève !' if ok else f'encore {n-d:.0f} m',anchor='ne',fill=k,font=F(16)); y+=46
+            c.create_text(16,y,text=f'{d:.0f} m',anchor='nw',fill=k,font=F(34,'bold')); c.create_text(W-12,y+16,text=tr('prélève !','sample!') if ok else tr(f'encore {n-d:.0f} m',f'{n-d:.0f} m to go'),anchor='ne',fill=k,font=F(16)); y+=46
             c.create_rectangle(16,y,W-12,y+6,fill='#26313b',outline=''); c.create_rectangle(16,y,16+(W-28)*min(1,d/n if n else 1),y+6,fill=k,outline=''); y+=18
         elif l[0]=='code':
             x=16
-            for k,w in ((VERT,'à prélever'),('#5b7dff','trop près'),('#b06bff','autre')):
+            for k,w in ((VERT,tr('à prélever','sample')),('#5b7dff',tr('trop près','too close')),('#b06bff',tr('autre','other'))):
                 c.create_oval(x,y+5,x+9,y+14,fill=k,outline=''); i=c.create_text(x+14,y,text=w,anchor='nw',fill=GR,font=F(14)); x=c.bbox(i)[2]+14
             y+=24
         elif l[0]=='fleche':
             a=R(l[3]); x0,y0=34,y+20; q=lambda r,t:(x0+r*sin(a+R(t)),y0-r*cos(a+R(t)))
             c.create_polygon(*q(18,0),*q(16,145),*q(7,180),*q(16,-145),fill=BL,outline='')
-            c.create_text(64,y+2,text=l[1],anchor='nw',fill=GR,font=F(14)); t=f'{l[2]/1000:.1f} km'.replace('.',',') if l[2]>=1000 else f'{l[2]:.0f} m'
+            c.create_text(64,y+2,text=l[1],anchor='nw',fill=GR,font=F(14)); t=vir(l[2]/1000)+' km' if l[2]>=1000 else f'{l[2]:.0f} m'
             c.create_text(64,y+17,text=f'{t}  ·  {max(1,round(l[2]/300))} min',anchor='nw',fill=ROUGE if l[2]>1500 else BLANC,font=F(18,'bold')); y+=48
         else:
             j=c.create_text(16,y,text=l[1],anchor='nw',fill=GR,font=F(14)); x=max(96,c.bbox(j)[2]+8); i=c.create_text(x,y-2,text=l[2],anchor='nw',fill=l[3],font=F(16),width=W-12-x); y=c.bbox(i)[3]+6
@@ -254,14 +255,14 @@ def scenes():
     sol=dict(Latitude=12.0,Longitude=30.0,PlanetRadius=1800000,Heading=40,BodyName=b)
     def pied(d):
         E.n=2; E.esp='Touradon Triticum'; E.genre='Touradon'; E.pts=[(12.00+d/31416,30.0),(12.02,30.0)]; E.navire=(12.015,30.015); E.pied=t-720; E.vente=20.0
-    return [('Système sans population',lambda:base|dict(Flags=16)),('Saut en cours',lambda:base|dict(Flags=16|1<<17)),('Descente sur une planète',lambda:base|sol|dict(Altitude=400)),
-     ('À pied, trop près',lambda:(pied(90),base|sol|dict(Flags2=1,Oxygen=1))[1]),('À pied, bonne distance',lambda:(pied(230),base|sol|dict(Flags2=1,Oxygen=.55))[1]),
-     ('Vaisseau reparti, oxygène bas',lambda:(pied(230),setattr(E,'navire',None),setattr(E,'parti',True),base|sol|dict(Flags2=1,Oxygen=.22))[3]),
-     ('Interception',lambda:(setattr(E,'vente',30.0),base|dict(Flags=16|1<<23))[1]),('Accostage',lambda:(setattr(E,'vente',30.0),setattr(E,'pad',12),base|dict(Fuel={'FuelMain':7}))[2]),
-     ('En station',lambda:(setattr(E,'vente',30.0),setattr(E,'sta','Station test'),base|dict(Flags=1))[2])]
+    return [(tr('Système sans population','Unpopulated system'),lambda:base|dict(Flags=16)),(tr('Saut en cours','Jumping'),lambda:base|dict(Flags=16|1<<17)),(tr('Descente sur une planète','Approaching a planet'),lambda:base|sol|dict(Altitude=400)),
+     (tr('À pied, trop près','On foot, too close'),lambda:(pied(90),base|sol|dict(Flags2=1,Oxygen=1))[1]),(tr('À pied, bonne distance','On foot, far enough'),lambda:(pied(230),base|sol|dict(Flags2=1,Oxygen=.55))[1]),
+     (tr('Vaisseau reparti, oxygène bas','Ship gone, oxygen low'),lambda:(pied(230),setattr(E,'navire',None),setattr(E,'parti',True),base|sol|dict(Flags2=1,Oxygen=.22))[3]),
+     (tr('Interception','Interdiction'),lambda:(setattr(E,'vente',30.0),base|dict(Flags=16|1<<23))[1]),(tr('Accostage','Docking'),lambda:(setattr(E,'vente',30.0),setattr(E,'pad',12),base|dict(Fuel={'FuelMain':7}))[2]),
+     (tr('En station','At a station'),lambda:(setattr(E,'vente',30.0),setattr(E,'sta','Station test'),base|dict(Flags=1))[2])]
 def demo(s):
     global texte
     k=int((time.time()-t0)/7); n=len(scenes())
     if k>=n: root.destroy(); os._exit(0)
-    s.clear(); nom,g=scenes()[k]; s.update(g()); texte=('',f'Démonstration {k+1}/{n} : {nom}')
+    s.clear(); nom,g=scenes()[k]; s.update(g()); texte=('',tr(f'Démonstration {k+1}/{n} : {nom}',f'Demo {k+1}/{n}: {nom}'))
 print('pret',flush=True); tic(); root.mainloop()

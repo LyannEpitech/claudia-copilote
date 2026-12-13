@@ -4,6 +4,7 @@ import ctypes, time, sys, winsound, datetime
 from ctypes import wintypes as w
 import numpy as np
 from claudia import config
+from claudia.config import tr
 sys.stdout.reconfigure(encoding='utf-8')
 mm, u = ctypes.windll.winmm, ctypes.windll.user32
 class FMT(ctypes.Structure):
@@ -54,7 +55,7 @@ def hush():
 def speaker():
     from piper_tts import PiperVoice,SynthesisConfig
     v=PiperVoice.load(str(config.VOIX)); cfg=SynthesisConfig(length_scale=.9); k=0
-    b''.join(c.audio_int16_bytes for c in v.synthesize('Prêt.',cfg))
+    b''.join(c.audio_int16_bytes for c in v.synthesize(tr('Prêt.','Ready.'),cfg))
     log('piper pret'); ready.set()
     while True:
         g,x=Q.get()
@@ -77,17 +78,17 @@ pts=[]; need=0; told=True
 def event(e):
     global pts,need,told
     n=e.get('event')
-    if n=='DockingGranted': say(f"Appontage accordé, plateforme {e['LandingPad']}.")
-    elif n=='DockingDenied': say('Appontage refusé.')
-    elif n=='EscapeInterdiction': say('Interception évitée.')
-    elif n=='SellOrganicData': say(f"Vendu pour {round(sum(b['Value']+b['Bonus'] for b in e['BioData'])/1e6,1)} millions.".replace('.',' virgule ',1))
+    if n=='DockingGranted': say(tr(f"Appontage accordé, plateforme {e['LandingPad']}.",f"Docking granted, pad {e['LandingPad']}."))
+    elif n=='DockingDenied': say(tr('Appontage refusé.','Docking denied.'))
+    elif n=='EscapeInterdiction': say(tr('Interception évitée.','Interdiction evaded.'))
+    elif n=='SellOrganicData': gain=round(sum(b['Value']+b['Bonus'] for b in e['BioData'])/1e6,1); say(tr(f'Vendu pour {gain} millions.'.replace('.',' virgule ',1),f'Sold for {gain} million.'))
     elif n=='ScanOrganic':
         s=status(); p=(s.get('Latitude'),s.get('Longitude'),s.get('PlanetRadius')); k=e['ScanType']
-        if k=='Analyse': pts=[]; told=True; say(f"{e['Species_Localised']} terminé. Trois sur trois.")
+        if k=='Analyse': pts=[]; told=True; say(tr(f"{e['Species_Localised']} terminé. Trois sur trois.",f"{e['Species_Localised']} complete. Three out of three."))
         else:
             if k=='Log': pts=[]
             pts.append(p); need=COL.get(e.get('Genus_Localised'),0); told=not need or len(pts)>=3
-            if len(pts)<3: say(f"Échantillon {len(pts)} sur trois. Éloigne-toi de {need} mètres.")
+            if len(pts)<3: say(tr(f"Échantillon {len(pts)} sur trois. Éloigne-toi de {need} mètres.",f'Sample {len(pts)} of three. Move {need} meters away.'))
 def watch():
     global told
     f=None; path=None; old=0
@@ -104,13 +105,13 @@ def watch():
                 event(json.loads(l))
             s=status(); fl=s.get('Flags',0); f2=s.get('Flags2',0)
             cur=((fl>>23)&1)|((fl>>19)&1)<<1|((f2>>6)&1)<<2|((f2>>7)&1)<<3
-            for b,m in ((1,'Alerte, interception !'),(2,'Carburant bas.'),(4,'Oxygène bas.'),(8,'Santé basse.')):
+            for b,m in ((1,tr('Alerte, interception !','Warning, interdiction!')),(2,tr('Carburant bas.','Fuel low.')),(4,tr('Oxygène bas.','Oxygen low.')),(8,tr('Santé basse.','Health low.'))):
                 if s and cur&b and not old&b: say(m)
             if s: old=cur
             if 0<len(pts)<3 and s.get('Latitude') is not None and all(q[0] is not None for q in pts):
                 d=min(hypot(radians(s['Latitude']-q[0]),radians(s['Longitude']-q[1])*cos(radians(q[0])))*q[2] for q in pts)
-                if not told and d>=need+10: told=True; say('Distance suffisante, tu peux prélever.')
-                elif told and d<need-20: told=False; say('Trop près, ne prélève pas encore.')
+                if not told and d>=need+10: told=True; say(tr('Distance suffisante, tu peux prélever.','Far enough, you can sample.'))
+                elif told and d<need-20: told=False; say(tr('Trop près, ne prélève pas encore.',"Too close, don't sample yet."))
         except Exception as x: log(f'erreur suivi {x!r}')
         time.sleep(.4)
 def outbox():
@@ -122,6 +123,9 @@ def outbox():
 from claudia.ordres import ordres
 from claudia.voix import eveil,stt
 EVEIL,ORDRES=config.etat('eveil_on'),config.etat('ordres_on')  # interrupteurs : actifs seulement si le fichier existe
+# arrets reconnus dans les deux langues, quel que soit le reglage
+SILENCE=re.compile(r"(arr[êe]te|coupe|stoppe)\w*.{0,12}([ée]cout|micro)|(stop|quit) listening|(turn|switch) off (the |your )?mic|(turn|switch) (the |your )?mic\w* off|mute (the |your )?mic",re.I)
+SANS_ORDRES=re.compile(r"(coupe|arr[êe]te|d[ée]sactive)\w* (les |tes )?(ordres|commandes|touches)|(stop|disable|turn off|switch off|cut) (the |your |all )?(voice )?(orders|commands|keys)|(turn|switch) (the |your )?(voice )?(orders|commands|keys) off",re.I)
 def ecrit(r):
     with open(config.etat('inbox.txt'),'a',encoding='utf8') as f: f.write('VOIX: '+r+'\n')
 def stt1(a):
@@ -147,9 +151,9 @@ def traite(FQ):
             hush(); log(f'eveil {r[0]} : {r[1]}')
             if r[0]=='appel': winsound.Beep(1200,90); continue
             winsound.Beep(1600,60)
-            if re.search(r"(arr[êe]te|coupe|stoppe)\w*.{0,12}([ée]cout|micro)",r[1],re.I): os.remove(EVEIL); say("J'arrête d'écouter. La touche carré marche toujours."); continue
-            if re.search(r"(coupe|arr[êe]te|d[ée]sactive)\w* (les |tes )?(ordres|commandes|touches)",r[1],re.I):
-                os.path.exists(ORDRES) and os.remove(ORDRES); say("Ordres coupés. Je n'envoie plus aucune touche."); continue
+            if SILENCE.search(r[1]): os.remove(EVEIL); say(tr("J'arrête d'écouter. La touche pour parler marche toujours.",'I stopped listening. The talk key still works.')); continue
+            if SANS_ORDRES.search(r[1]):
+                os.path.exists(ORDRES) and os.remove(ORDRES); say(tr("Ordres coupés. Je n'envoie plus aucune touche.",'Orders off. I no longer send any key.')); continue
             if ordonne(r[1]): continue
             ecrit(r[1])
         except Exception as x: log(f'erreur eveil {x!r}')
@@ -159,7 +163,7 @@ def ordonne(x):
     try:
         if os.path.getmtime(ordres.__file__)>ordres.__dict__.setdefault('vu',time.time()): importlib.reload(ordres); ordres.vu=time.time()
         d=ordres.ordre(x)
-    except Exception as e: log(f'erreur ordre {e!r}'); d="Je n'ai pas pu envoyer la touche."
+    except Exception as e: log(f'erreur ordre {e!r}'); d=tr("Je n'ai pas pu envoyer la touche.",'I could not send the key.')
     if d: say(d)
     return bool(d)
 NO=[0]
@@ -190,7 +194,7 @@ def veille():
         for b,d in B: mm.waveInUnprepareHeader(h,ctypes.byref(d),z)
         mm.waveInClose(h); log('veille arretee'); time.sleep(.5)
 def main():
-    if not config.VOIX.exists(): raise SystemExit(f'Voix Piper introuvable : {config.VOIX} (voir README, installation)')
+    if not config.VOIX.exists(): raise SystemExit(tr(f'Voix Piper introuvable : {config.VOIX} (voir README, installation)',f'Piper voice not found: {config.VOIX} (see README, installation)'))
     os.makedirs(config.etat('out'),exist_ok=True)
     threading.Thread(target=speaker,daemon=True).start()
     if not ready.wait(60): log('piper indisponible')

@@ -1,10 +1,10 @@
 {
   "name": "claudia-copilote",
-  "displayName": "Claudia, copilote vocal",
+  "displayName": "Claudia, voice co-pilot",
   "version": "0.1.0",
-  "description": "Copilote vocal en français pour Elite Dangerous : installation, démarrage et conversation avec Claude pendant le jeu. Windows uniquement.",
+  "description": "Voice co-pilot for Elite Dangerous in English and French: setup, launch and conversation with Claude while you play. Windows only. / Copilote vocal en anglais et en français. Windows uniquement.",
   "author": { "name": "Contributeurs de claudia-copilote" },
   "repository": "https://github.com/LyannEpitech/claudia-copilote",
   "license": "GPL-3.0-or-later",
-  "keywords": ["elite-dangerous", "voix", "francais", "windows"]
+  "keywords": ["elite-dangerous", "voice", "voix", "english", "francais", "windows"]
 }

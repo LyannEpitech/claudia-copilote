@@ -3,6 +3,7 @@ import json
 import urllib.request
 
 from claudia import config
+from claudia.config import tr
 
 
 def req(u, q):
@@ -20,5 +21,5 @@ def position():
             except ValueError:
                 pass
     if not e:
-        raise SystemExit('Position inconnue : lance le jeu, puis recommence.')
+        raise SystemExit(tr('Position inconnue : lance le jeu, puis recommence.','Unknown position: start the game, then try again.'))
     return e['StarSystem'], e['StarPos']

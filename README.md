@@ -1,168 +1,210 @@
-# Claudia, copilote vocal pour Elite Dangerous
+# Claudia, a voice co-pilot for Elite Dangerous
 
-Claudia parle, écoute et affiche des informations pendant une partie d'Elite Dangerous, en français. Elle lit les fichiers que le jeu écrit lui-même (journaux, état du vaisseau) et ne touche ni à la mémoire ni aux fichiers du jeu.
+**English** · [Français](README.fr.md)
 
-Projet de joueurs, **non affilié à Frontier Developments**. Elite Dangerous est une marque de Frontier Developments plc.
+Claudia talks, listens and shows information while you play Elite Dangerous, in English or French. She reads the files the game writes itself (journals, ship status) and never touches the game's memory or files.
 
-> **Vérifie les règles du jeu.** Les ordres vocaux envoient des touches au jeu. C'est à toi de vérifier que les conditions d'utilisation de Frontier permettent ce type d'outil. Cette partie est coupée par défaut.
+A player project, **not affiliated with Frontier Developments**. Elite Dangerous is a trademark of Frontier Developments plc.
 
-> **Version d'essai (0.1.0).** Utilisée en jeu sur un seul PC Windows 11 : voix, mot d'appel, ordres, affichage, annonces et lien avec Claude. **Pas encore testés : l'installation complète sur un PC neuf** (téléchargements compris) et l'installation par le plugin. Les problèmes rencontrés sont les bienvenus dans les « Issues ».
+> **Game rules: read this before turning on voice orders.** Voice orders send key presses to the game. Frontier has not approved Claudia. The game's licence agreement forbids "automation software" without defining exactly where the line is. See [What Frontier's rules say](#what-frontiers-rules-say). This part is off by default and everything else works without it.
 
-## Ce que ça fait
+> **Early version (0.1.0).** Used in game on a single Windows 11 PC, **in French**: voice, wake word, orders, overlay, announcements and the link with Claude. **The English version has only been checked by automated tests**: the English voice, a real microphone and the English game client have not been tried. **Also untested: a full installation on a fresh PC** (downloads included) and installation through the plugin. Please report problems in the Issues.
 
-| Fonction | Sans Claude Code | Avec Claude Code |
+## What it does
+
+| Feature | Without Claude Code | With Claude Code |
 | --- | --- | --- |
-| Annonces : arrivée, plantes, distance entre prélèvements, oxygène, attaque, carburant | oui | oui |
-| Affichage par-dessus le jeu | oui | oui |
-| Ordres vocaux simples (une touche du jeu) | oui | oui |
-| Itinéraire copié étape par étape dans le presse-papiers | oui | oui |
-| Questions libres, recherches, réponses parlées | **non** | oui |
+| Announcements: arrival, plants, distance between samples, oxygen, attack, fuel | yes | yes |
+| Overlay on top of the game | yes | yes |
+| Simple voice orders (one game key) | yes | yes |
+| Route copied to the clipboard stop by stop | yes | yes |
+| Free questions, searches, spoken answers | **no** | yes |
+| Trade loops, ship builds, engineers, materials | **no** | with [ed-mcp](#optional-more-tools-with-ed-mcp) |
 
-La conversation repose sur une session Claude Code ouverte, qui lit les messages vocaux et répond. Sans elle, une question libre est transcrite et reste sans réponse.
+Conversation relies on an open Claude Code session, which reads your voice messages and answers. Without it, a free question is transcribed and gets no reply.
 
-## Matériel et logiciels
+## Requirements
 
-- Windows 10 ou 11, Elite Dangerous en mode fenêtré sans bordure (l'affichage ne passe pas devant un plein écran exclusif)
-- Python 3.12 et Git
-- Un micro
-- Environ 2 Go de disque. Tout le calcul se fait sur le processeur.
-- Claude Code pour la conversation
+- Windows 10 or 11, Elite Dangerous in borderless mode (the overlay cannot cover exclusive full screen)
+- Python 3.12 and Git
+- A microphone
+- About 2 GB of disk space. Everything runs on the CPU.
+- Claude Code for conversation
 
-## Installation avec Claude
+## Install with Claude
 
-Dans Claude Code, sur le PC où tourne le jeu :
+In Claude Code, on the PC that runs the game:
 
 ```
 /plugin marketplace add LyannEpitech/claudia-copilote
 /plugin install claudia-copilote@claudia-copilote
 ```
 
-Puis demande « installe Claudia », ou tape `/claudia-copilote:claudia installer`. Claude récupère le projet, annonce chaque téléchargement et attend ton accord écrit. Les mises à jour du projet ne sont jamais automatiques : Claude propose un `git pull`, tu décides.
+Then ask "install Claudia", or type `/claudia-copilote:claudia install`. Claude fetches the project, announces each download and waits for your written approval. Updates are never automatic: Claude suggests a `git pull` and you decide.
 
-## Installation à la main
+## Install by hand
 
-Clone le dépôt, puis dans son dossier :
-
-```powershell
-.\scripts\installer.ps1
-```
-
-Le script pose une question avant chaque étape. Les modèles ne sont pas dans le dépôt : la voix Piper (environ 63 Mo) et Whisper small (environ 465 Mo) sont téléchargés depuis huggingface.co.
-
-## Utilisation
+Clone the repository, then in its folder:
 
 ```powershell
-.\scripts\demarrer.ps1
-.\scripts\arreter.ps1
+.\scripts\installer.ps1 -Language en
 ```
 
-Maintiens la touche `²` (en haut à gauche d'un clavier AZERTY), parle, relâche.
+The script asks before each step. Models are not in the repository: the Piper voice (about 63 MB) and Whisper small (about 465 MB) are downloaded from huggingface.co.
 
-Deux options sont coupées au départ :
+## Optional: more tools with ed-mcp
+
+[ed-mcp](https://github.com/pilotso11/ed-mcp) is an independent project by Seth Osher (MIT licence). It gives Claude extra tools: stations and their services, trade loops, ship builds, engineers and materials. Claudia works without it, using her own scripts.
+
+It needs Claude Code and Node.js 22 or later. The skill offers it and waits for your written approval. By hand, in PowerShell:
 
 ```powershell
-.\.venv\Scripts\python.exe -m claudia.options eveil on
-.\.venv\Scripts\python.exe -m claudia.options ordres on
+claude mcp add ed-mcp -s user '--' cmd /c npx -y ed-mcp@0.12.0
 ```
 
-- `eveil` : le micro reste ouvert et réagit quand une phrase contient « Claudia ». Dis « Claudia, arrête d'écouter » pour le couper.
-- `ordres` : active les ordres ci-dessous. Dis « Claudia, coupe les ordres » pour les couper ; il faut pour cela que `eveil` soit actif. Sinon, utilise `ordres off`.
+Then open a new Claude Code session. The version is fixed on purpose: this is the one we use. npm downloads it from npmjs.org. To remove it: `claude mcp remove ed-mcp -s user`.
 
-Aperçu de l'affichage avec des valeurs fictives, jeu ouvert au premier plan :
+Inara, EDSM and Frontier accounts are optional. Enter your own keys on the settings page it opens, never in the chat.
+
+## Use
+
+```powershell
+.\scripts\start.ps1
+.\scripts\stop.ps1
+```
+
+Hold the key to the left of `1`, under Escape (`` ` `` on a US keyboard), speak, release.
+
+Two options are off at first:
+
+```powershell
+.\.venv\Scripts\python.exe -m claudia.options wake on
+.\.venv\Scripts\python.exe -m claudia.options orders on
+```
+
+- `wake`: the microphone stays open and reacts when a sentence contains "Claudia". Say "Claudia, stop listening" to turn it off.
+- `orders`: turns on the orders below. Say "Claudia, turn off the orders" to turn them off; this needs `wake` to be on. Otherwise use `orders off`.
+
+Preview the overlay with made-up values, with the game open in front:
 
 ```powershell
 .\.venv\Scripts\python.exe -m claudia.affichage.overlay demo
 ```
 
-### Ordres vocaux
+### Language
 
-Avec la touche, l'ordre seul suffit. Avec le mot d'appel : « Claudia, sors le train ». Plusieurs formulations sont comprises.
+At first Claudia follows Windows: French if Windows is in French, English otherwise. To change it:
 
-| Ordre | Effet |
+```powershell
+.\.venv\Scripts\python.exe -m claudia.options language en
+```
+
+Then restart the services. Each language has its own voice: download a missing one with `.\scripts\installer.ps1 -Step voix -Language en`.
+
+### Voice orders
+
+With the key, the order alone is enough. With the wake word: "Claudia, gear down". Several wordings are understood.
+
+| Order | Effect |
 | --- | --- |
-| sors / rentre le train | train d'atterrissage |
-| allume / éteins les phares | phares |
-| sors / rentre les armes | points d'emport, sans tirer |
-| tout aux moteurs / boucliers / armes | répartition de l'énergie |
-| équilibre l'énergie | répartition égale |
-| lance un dissipateur | dissipateur thermique |
-| saut suivant, prochain saut, lance le saut | charge le saut vers la cible |
-| passe en / sors de super-navigation | super-navigation |
-| vitesse à 100, 75, 50 %, coupe les gaz | vitesse |
-| cible le système suivant | étape suivante de la route |
-| groupe suivant | groupe de tir suivant |
-| ouvre / ferme la carte de la galaxie, du système | cartes |
+| gear down / gear up | landing gear |
+| lights on / lights off | ship lights |
+| deploy / retract weapons, hardpoints | hardpoints, without firing |
+| power to engines / shields / weapons | one pip, repeat if needed |
+| balance power | even distribution |
+| launch a heat sink | heat sink |
+| next jump, jump, engage FSD | charges the jump to the target |
+| enter / exit supercruise | supercruise |
+| throttle to 100, 75, 50 percent, cut the throttle | speed |
+| target the next system | next stop on the route |
+| next fire group | next fire group |
+| open / close the galaxy map, the system map | maps |
 
-Chaque action doit avoir une touche clavier (ou un bouton latéral de souris) dans les options du jeu.
+Each action needs a keyboard key (or a mouse side button) in the game options.
 
-### Outils
+### Tools
 
-Tous se lancent avec `.\.venv\Scripts\python.exe -m …` depuis le dossier du projet.
+Run them with `.\.venv\Scripts\python.exe -m …` from the project folder. Module names are in French.
 
-| Module | Rôle |
+| Module | Purpose |
 | --- | --- |
-| `claudia.services etat` | ce qui tourne |
-| `claudia.navigation.itin` | itinéraire par étapes (`set`, `csv`, `voir`, `passer`, `stop`) |
-| `claudia.affichage.objectif` | station à rejoindre, avec l'action suivante |
-| `claudia.affichage.fiche` | texte libre à l'écran |
-| `claudia.journal.bilan` | corps et signaux du système actuel |
-| `claudia.journal.cap` | distance et cap vers un point |
-| `claudia.navigation.connu` | systèmes de la route absents d'EDSM et de Spansh |
-| `claudia.navigation.stratum`, `sur`, `loin` | recherches de planètes autour de toi |
+| `claudia.services status` | what is running |
+| `claudia.navigation.itin` | route by stops (`set`, `csv`, `show`, `skip`, `stop`) |
+| `claudia.affichage.objectif` | station to reach, with the next action |
+| `claudia.affichage.fiche` | free text on screen |
+| `claudia.journal.bilan` | bodies and signals in the current system |
+| `claudia.journal.cap` | distance and heading to a point |
+| `claudia.navigation.connu` | systems on the route missing from EDSM and Spansh |
+| `claudia.navigation.stratum`, `sur`, `loin` | planet searches around you (output in French) |
 
-## Réglages
+## Settings
 
-Les dossiers du jeu et le fichier de touches le plus récent sont trouvés automatiquement. Ces variables d'environnement les remplacent :
+The game folders and the most recent key bindings file are found automatically. These environment variables override them:
 
-| Variable | Rôle | Par défaut |
+| Variable | Purpose | Default |
 | --- | --- | --- |
-| `CLAUDIA_JOURNAUX` | dossier des journaux du jeu | `Saved Games\Frontier Developments\Elite Dangerous` |
-| `CLAUDIA_RACCOURCIS` | dossier des fichiers `.binds` | `%LOCALAPPDATA%\Frontier Developments\Elite Dangerous\Options\Bindings` |
-| `CLAUDIA_MICRO` | partie du nom du micro | micro par défaut de Windows |
-| `CLAUDIA_TOUCHE` | code virtuel Windows de la touche « parler » | `0xDE`, touche `²` |
-| `CLAUDIA_VOIX` | fichier de voix Piper | `modeles\fr_FR-siwis-medium.onnx` |
-| `CLAUDIA_VOCABULAIRE` | noms à mieux reconnaître, séparés par des virgules | vide |
-| `CLAUDIA_ETAT` | dossier des données d'utilisation | `etat` |
+| `CLAUDIA_LANGUAGE` | `en` or `fr` | saved choice, otherwise the Windows language |
+| `CLAUDIA_JOURNAUX` | game journal folder | `Saved Games\Frontier Developments\Elite Dangerous` |
+| `CLAUDIA_RACCOURCIS` | folder of the `.binds` files | `%LOCALAPPDATA%\Frontier Developments\Elite Dangerous\Options\Bindings` |
+| `CLAUDIA_MICRO` | part of the microphone name | Windows default microphone |
+| `CLAUDIA_TOUCHE` | Windows virtual key code of the talk key | key to the left of `1` |
+| `CLAUDIA_VOIX` | Piper voice file | `modeles\en_US-ljspeech-medium.onnx`, or `fr_FR-siwis-medium.onnx` in French |
+| `CLAUDIA_VOCABULAIRE` | names to recognise better, separated by commas | empty |
+| `CLAUDIA_ETAT` | runtime data folder | `etat` |
 
-## Vie privée
+## What Frontier's rules say
 
-- **Micro** : le son est transcrit sur ton PC et n'est pas enregistré sur disque. En écoute continue, une phrase sans « Claudia » est oubliée sans être écrite.
-- **Sur ton disque** : le dossier `etat`, ignoré par Git, garde le texte des messages adressés à Claudia, ses réponses et la dernière capture. Tu peux le vider quand tout est arrêté.
-- **Vers Claude** : seulement si une session écoute. Chaque message part avec l'état du jeu (position, solde, derniers événements du journal). Une capture de la zone du jeu est faite s'il est au premier plan, avec ce qui s'affiche par-dessus, et Claude peut l'ouvrir.
-- **Vers Spansh et EDSM** : seulement si tu lances une recherche ou le service `route`. Sont envoyés des noms de systèmes, des coordonnées et des filtres de recherche, jamais ton nom de commandant. Comme pour tout site, ils voient ton adresse IP.
-- **Vers huggingface.co, pypi.org et GitHub** : à l'installation et aux mises à jour.
+Checked on 13 December 2026. This is not legal advice, and rules can change.
 
-## Limites
+- **The licence agreement** ([version published on Steam](https://store.steampowered.com/eula/359320_eula_0), clauses 3(c) to 3(e)) forbids cheats, automation software and unauthorised software designed to modify or defeat the game experience. It also forbids unauthorised software that harvests information about the game, and robots. It names neither voice commands nor tools that read the journal. Clause 8.1 lets Frontier end the licence if you breach it.
+- **On the official forum**, a reply presented as coming from Frontier defines automation as [more than one in-game action per button press](https://forums.frontier.co.uk/threads/automating-multiple-fleet-carrier-jumps.627374/). We only saw this text through a search engine and could not confirm its author.
+- **In 2015**, a player posted a copy of [a support reply](https://steamcommunity.com/app/359320/discussions/0/615086038682588277/?ctp=2) saying voice macros were accepted. It is old and second-hand: do not rely on it.
 
-- Un ordre fait une seule action. Pas de pilotage automatique, pas de tir, pas de boucle. La répartition d'énergie remet d'abord à égalité puis appuie trois fois : c'est la seule action à plusieurs appuis.
-- Rien n'est envoyé si le jeu n'est pas au premier plan, pendant un saut, ou si un menu est ouvert (sauf pour les cartes).
-- Le fichier de touches est lu, jamais modifié.
-- La reconnaissance vocale se trompe parfois. Relis les noms de systèmes.
-- Le jeu n'écrit pas la batterie de la combinaison : les rappels à pied sont basés sur le temps, l'oxygène et la distance.
-- Un système absent d'EDSM et de Spansh peut déjà avoir été visité.
-- Les valeurs des plantes sont des valeurs de base et peuvent changer avec le jeu.
+What Claudia does about it: one sentence sends **at most one key press**, never a key sequence, never firing or piloting, and only when you ask. We believe this stays within that definition, with no guarantee. Announcements and the overlay send no keys, but Frontier has not approved them either. For a firm answer, ask [Frontier support](https://customersupport.frontier.co.uk/).
 
-## Organisation
+## Privacy
+
+- **Microphone**: sound is transcribed on your PC and not saved to disk. In continuous listening, a sentence without "Claudia" is forgotten without being written.
+- **On your disk**: the `etat` folder, ignored by Git, keeps the text of messages addressed to Claudia, her replies and the last screenshot. You can empty it when everything is stopped; this also clears the saved language and options.
+- **To Claude**: only if a session is listening. Each message goes with the game state (position, balance, latest journal events). The game area is captured if the game is in front, with whatever is shown on top of it, and Claude can open the image.
+- **To Spansh and EDSM**: only if you start a search or the `route` service. Claudia's own scripts send system names, coordinates and search filters, never your commander name. Like any site, they see your IP address.
+- **If you add ed-mcp**: it reads the journal, sends system and station names and search settings to Spansh, and contacts npmjs.org and GitHub. If you link an account, it also sends your key or login and your commander name to that service. See [its privacy page](https://github.com/pilotso11/ed-mcp/blob/main/PRIVACY.md).
+- **To huggingface.co, pypi.org and GitHub**: for installation and updates.
+
+## Limits
+
+- One order sends one key press. No autopilot, no firing, no loops, no key sequences.
+- Nothing is sent if the game is not in front, during a jump, or if a menu is open (except for the maps).
+- The key bindings file is read, never changed.
+- Speech recognition makes mistakes. Check system names.
+- Species names are recognised with the game in English or French. In other game languages, some values and distances will be missing.
+- The game does not report the suit battery: on-foot reminders are based on time, oxygen and distance.
+- A system missing from EDSM and Spansh may still have been visited.
+- Plant values are base values and may change with the game.
+
+## Layout
+
+Code, comments and file names are in French; what Claudia says and shows exists in both languages.
 
 ```
-claudia/config.py       chemins et réglages
-claudia/services.py     démarrage et arrêt
-claudia/voix/           micro, mot d'appel, transcription, parole, lien avec Claude
-claudia/ordres/         phrase -> touche du jeu
-claudia/affichage/      fenêtre par-dessus le jeu
-claudia/journal/        lecture du journal, annonces, bilans
-claudia/navigation/     itinéraire, Spansh, EDSM
-skills/claudia/         mode d'emploi pour Claude
-tests/                  tests sans micro, sans touche et sans jeu
+claudia/config.py       paths, settings, language
+claudia/services.py     start and stop
+claudia/voix/           microphone, wake word, transcription, speech, link with Claude
+claudia/ordres/         sentence -> game key (anglais.py: English sentences)
+claudia/affichage/      window on top of the game
+claudia/journal/        journal reading, announcements, summaries
+claudia/navigation/     route, Spansh, EDSM
+skills/claudia/         instructions for Claude
+tests/                  tests without microphone, keys or game
 ```
 
-Les services sont des processus séparés qui se parlent par des fichiers du dossier `etat` :
+Services are separate processes that talk through files in the `etat` folder:
 
 ```
-micro -> voix.service -> ordre reconnu -> touche du jeu
-                      -> autre phrase  -> inbox.txt -> voix.ecoute -> Claude Code
-journal du jeu -> annonces, affichage
-annonces, Claude -> out/*.txt -> voix.service -> haut-parleurs
+microphone -> voix.service -> recognised order -> game key
+                           -> other sentence   -> inbox.txt -> voix.ecoute -> Claude Code
+game journal -> announcements, overlay
+announcements, Claude -> out/*.txt -> voix.service -> speakers
 ```
 
 ## Tests
@@ -171,19 +213,21 @@ annonces, Claude -> out/*.txt -> voix.service -> haut-parleurs
 .\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Ils n'ouvrent pas le micro, n'envoient aucune touche et n'utilisent ni le réseau ni les modèles.
+They do not open the microphone, send no keys and use neither the network nor the models.
 
-## Composants tiers
+## Third-party components
 
-Rien de ce qui suit n'est copié dans le dépôt.
+None of the following is copied into the repository.
 
-- [Piper](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`) : GPL-3.0-or-later
-- Voix `fr_FR-siwis-medium` : jeu de données SIWIS, CC BY 4.0, d'après sa fiche
-- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) et le modèle `Systran/faster-whisper-small` : MIT
-- [Spansh](https://spansh.co.uk) et [EDSM](https://www.edsm.net) : services publics tenus par des joueurs, à utiliser avec modération
+- [Piper](https://github.com/OHF-Voice/piper1-gpl) (`piper-tts`): GPL-3.0-or-later
+- `en_US-ljspeech-medium` voice: LJ Speech dataset, public domain, according to its model card
+- `fr_FR-siwis-medium` voice: SIWIS dataset, CC BY 4.0, according to its model card
+- [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and the `Systran/faster-whisper-small` model: MIT
+- [ed-mcp](https://github.com/pilotso11/ed-mcp) by Seth Osher (optional): MIT
+- [Spansh](https://spansh.co.uk) and [EDSM](https://www.edsm.net): public services run by players, please use them sparingly
 
 ## Licence
 
-Copyright (C) 2026 les contributeurs de claudia-copilote.
+Copyright (C) 2026 claudia-copilote contributors.
 
-Logiciel libre sous licence GNU GPL, version 3 ou ultérieure (`GPL-3.0-or-later`), fourni sans aucune garantie. Texte complet : [LICENSE](LICENSE).
+Free software under the GNU GPL, version 3 or later (`GPL-3.0-or-later`), with no warranty. Full text: [LICENSE](LICENSE).

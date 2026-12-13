@@ -1,4 +1,5 @@
 """Chemins et reglages, detectes automatiquement. Chaque valeur peut etre forcee par une variable d'environnement."""
+import ctypes
 import glob
 import os
 from pathlib import Path
@@ -18,12 +19,43 @@ JEU = _dossier('CLAUDIA_JOURNAUX', Path.home() / 'Saved Games' / _JEU)
 RACCOURCIS = _dossier('CLAUDIA_RACCOURCIS', _LOCAL / _JEU / 'Options' / 'Bindings')
 # Fichiers produits pendant l'utilisation (messages, journal, captures) : ignores par git.
 ETAT = _dossier('CLAUDIA_ETAT', RACINE / 'etat')
+
+
+def _langue():
+    "Langue / language : CLAUDIA_LANGUE, sinon le choix enregistre, sinon celle de Windows (tout sauf le francais -> anglais)."
+    x = os.environ.get('CLAUDIA_LANGUE') or os.environ.get('CLAUDIA_LANGUAGE') or ''
+    if not x:
+        try:
+            x = (ETAT / 'langue').read_text(encoding='utf8')
+        except OSError:
+            x = 'fr' if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3ff == 0x0c else 'en'
+    return 'fr' if x.strip().lower().startswith('fr') else 'en'
+
+
+LANGUE = _langue()
+
+
+def tr(fr, en):
+    "Texte dans la langue choisie."
+    return en if LANGUE == 'en' else fr
+
+
 # Voix Piper (.onnx, avec son .onnx.json a cote).
-VOIX = _dossier('CLAUDIA_VOIX', RACINE / 'modeles' / 'fr_FR-siwis-medium.onnx')
+VOIX = _dossier('CLAUDIA_VOIX', RACINE / 'modeles' / tr('fr_FR-siwis-medium.onnx', 'en_US-ljspeech-medium.onnx'))
 # Partie du nom du micro voulu ; vide = micro par defaut de Windows.
 MICRO = os.environ.get('CLAUDIA_MICRO', '')
-# Touche « parler », code virtuel Windows ; 0xDE = touche carre d'un clavier AZERTY francais.
-TOUCHE = int(os.environ.get('CLAUDIA_TOUCHE', '0xDE'), 0)
+
+
+def _touche():
+    "Code virtuel de la touche a gauche du 1 (carre en AZERTY francais, ` en QWERTY), selon le clavier utilise."
+    u = ctypes.windll.user32
+    u.GetKeyboardLayout.restype = ctypes.c_void_p
+    u.MapVirtualKeyExW.argtypes = [ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p]
+    return u.MapVirtualKeyExW(0x29, 3, u.GetKeyboardLayout(0)) or 0xDE
+
+
+# Touche « parler », code virtuel Windows.
+TOUCHE = int(os.environ['CLAUDIA_TOUCHE'], 0) if os.environ.get('CLAUDIA_TOUCHE') else _touche()
 # Noms propres a faire reconnaitre (stations, systemes), separes par des virgules.
 VOCABULAIRE = os.environ.get('CLAUDIA_VOCABULAIRE', '')
 
@@ -48,7 +80,7 @@ def journaux():
 def dernier_journal():
     L = journaux()
     if not L:
-        raise FileNotFoundError(f'Aucun journal du jeu dans {JEU} (voir CLAUDIA_JOURNAUX)')
+        raise FileNotFoundError(tr(f'Aucun journal du jeu dans {JEU} (voir CLAUDIA_JOURNAUX)', f'No game journal in {JEU} (see CLAUDIA_JOURNAUX)'))
     return L[-1]
 
 
@@ -56,5 +88,5 @@ def fichier_raccourcis():
     "Fichier .binds le plus recent."
     L = glob.glob(str(RACCOURCIS / '*.binds'))
     if not L:
-        raise FileNotFoundError(f'Aucun fichier .binds dans {RACCOURCIS} (voir CLAUDIA_RACCOURCIS)')
+        raise FileNotFoundError(tr(f'Aucun fichier .binds dans {RACCOURCIS} (voir CLAUDIA_RACCOURCIS)', f'No .binds file in {RACCOURCIS} (see CLAUDIA_RACCOURCIS)'))
     return max(L, key=os.path.getmtime)
