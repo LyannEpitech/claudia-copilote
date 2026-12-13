@@ -1,0 +1,12 @@
+# donnees d'utilisation : messages vocaux, captures, itineraires
+/etat/
+# voix et modeles telecharges
+/modeles/
+*.onnx
+*.onnx.json
+*.wav
+*.log
+.venv/
+__pycache__/
+*.pyc
+.claude/settings.local.json

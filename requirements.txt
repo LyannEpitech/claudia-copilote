@@ -1,0 +1,4 @@
+# Windows, Python 3.12. Tout tourne sur le processeur : aucune bibliotheque de carte graphique.
+faster-whisper==1.2.1
+piper-tts==1.9.1
+numpy>=2,<3

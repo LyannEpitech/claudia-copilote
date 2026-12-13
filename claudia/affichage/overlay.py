@@ -1,0 +1,267 @@
+# Affichage par-dessus Elite : lit seulement les fichiers officiels du jeu. "python -m claudia.affichage.overlay demo" montre des valeurs fictives.
+import calendar,ctypes,json,os,sys,time,tkinter as tk,tkinter.font as tkf
+from math import radians as R,degrees as D,sin,cos,atan2,acos
+from claudia import config
+from claudia.affichage import fiche,objectif
+from claudia.journal.especes import COL,VAL
+from claudia.navigation import itin
+sys.stdout.reconfigure(encoding='utf-8')
+DEMO='demo' in sys.argv
+def lire_status():
+    try: return json.load(open(config.jeu('Status.json'),encoding='utf8'))
+    except Exception: return None
+def vers(s,p):
+    a,o,r=s['Latitude'],s['Longitude'],s['PlanetRadius']; la,lo=p; dl=R(lo-o)
+    d=r*acos(max(-1,min(1,sin(R(a))*sin(R(la))+cos(R(a))*cos(R(la))*cos(dl))))
+    return d,D(atan2(sin(dl)*cos(R(la)),cos(R(a))*sin(R(la))-sin(R(a))*cos(R(la))*cos(dl)))%360
+class Etat:
+    def __init__(s): s.genres={}; s.faits={}; s.corps={}; s.vente=0.; s.inconnus=0; s.navire=None; s.esp=None; s.genre=None; s.n=0; s.pts=[]; s.f=None; s.chemin=None; s.direct=False; s.sys=None; s.sta=None; s.pad=None; s.pop=None; s.bio={}; s.grav={}; s.scan=False; s.pied=None; s.parti=False; s.ventes=[]; s.cible=None; s.plein=32.; s.interd=0; s.attaque=0; s.vista=False; s.niveau=0; s.sur=[]; s.marche={}
+    def event(s,e):
+        k=e.get('event')
+        t0=calendar.timegm(time.strptime(e['timestamp'],'%Y-%m-%dT%H:%M:%SZ'))
+        if k in('FSDJump','CarrierJump') or k=='Location' and e.get('StarSystem')!=s.sys: s.bio={}; s.scan=False
+        if k in('FSDJump','Location','CarrierJump'): s.pop=e.get('Population')
+        if k=='Scan' and e.get('Landable') and 'WasFootfalled' in e: s.marche[e['BodyName']]=e['WasFootfalled']
+        if k in('FSSBodySignals','SAASignalsFound'):
+            c=sum(q['Count'] for q in e.get('Signals',[]) if 'Biological' in q['Type'])
+            if c: s.bio[e['BodyName']]=c
+        elif k=='FSSDiscoveryScan': s.scan=True
+        elif k=='Scan' and e.get('SurfaceGravity'): s.grav[e['BodyName']]=e['SurfaceGravity']/9.80665
+        elif k=='ReservoirReplenished': s.sur=(s.sur+[t0])[-4:]
+        elif k=='Disembark': s.pied=t0 if e.get('OnPlanet') else None
+        elif k=='Embark': s.pied=None; s.parti=False
+        elif k=='FSDTarget': s.cible=e
+        elif k=='Loadout': s.plein=e.get('FuelCapacity',{}).get('Main',32.)
+        elif k=='Interdicted': s.interd=t0
+        elif k=='UnderAttack' and e.get('Target')=='You': s.attaque=t0
+        if k in('Embark','Disembark') and e.get('OnStation'): s.sta=e.get('StationName')
+        if k=='SellOrganicData': s.ventes.append((t0,sum(b['Value']+b['Bonus'] for b in e['BioData'])/1e6))
+        if k=='Docked': s.vista='vistagenomics' in e.get('StationServices',[])
+        if k=='Liftoff': s.parti=not e.get('PlayerControlled') and s.pied is not None
+        if k=='Touchdown': s.parti=False
+        if k in('FSDJump','Location','CarrierJump'): s.sys=e.get('StarSystem'); s.pad=None; s.sta=e.get('StationName') if e.get('Docked') else None
+        elif k=='Docked': s.sys=e['StarSystem']; s.sta=e['StationName']; s.pad=None
+        elif k=='Undocked': s.sta=None; s.pad=None
+        elif k=='DockingGranted': s.pad=e['LandingPad']
+        elif k in('DockingCancelled','DockingTimeout','SupercruiseEntry'): s.pad=None
+        if k=='SAASignalsFound' and e.get('Genuses'):
+            b=(e['SystemAddress'],e['BodyID']); s.genres[b]=[g.get('Genus_Localised') or g['Genus'] for g in e['Genuses']]; s.corps[e['BodyName']]=b
+        elif k=='ScanOrganic':
+            t=e['ScanType']; st=(lire_status() or {}) if s.direct else {}
+            if t=='Analyse':
+                s.faits.setdefault((e['SystemAddress'],e['Body']),set()).add(e.get('Genus_Localised')); v=VAL.get(e.get('Species_Localised'))
+                if v: s.vente+=v
+                else: s.inconnus+=1
+                s.n=0; s.pts=[]; s.esp=None
+            else:
+                if t=='Log': s.pts=[]; s.n=0
+                s.n+=1; s.esp=e.get('Species_Localised'); s.genre=e.get('Genus_Localised')
+                if st.get('Latitude') is not None: s.pts.append((st['Latitude'],st['Longitude']))
+        elif k in('SellOrganicData','Died'): s.vente=0; s.inconnus=0; s.n=0; s.pts=[]; s.esp=None
+        elif k=='Touchdown' and e.get('Latitude') is not None: s.navire=(e['Latitude'],e['Longitude'])
+        elif k in('Liftoff','SupercruiseEntry','FSDJump','Docked'): s.navire=None
+    def suivre(s):
+        L=config.journaux()
+        if s.f is None:
+            for p in L[-6:]:
+                s.chemin=p; s.f=open(p,encoding='utf8'); s.vider()
+            s.direct=True
+        else:
+            s.vider()
+            if L[-1]!=s.chemin: s.chemin=L[-1]; s.f.close(); s.f=open(s.chemin,encoding='utf8'); s.vider()
+    def vider(s):
+        while True:
+            pos=s.f.tell(); l=s.f.readline()
+            if not l: return
+            if not l.endswith('\n'): s.f.seek(pos); return
+            try: s.event(json.loads(l))
+            except (ValueError,KeyError) as x: print('ignore',repr(x),flush=True)
+u=ctypes.windll.user32; u.SetProcessDPIAware(); u.GetForegroundWindow.restype=ctypes.c_void_p
+u.GetWindowTextW.argtypes=[ctypes.c_void_p,ctypes.c_wchar_p,ctypes.c_int]
+for n in('GetWindowLongW','SetWindowLongW','GetParent'): getattr(u,n).argtypes=[ctypes.c_void_p]+([ctypes.c_int] if n!='GetParent' else [])+([ctypes.c_long] if n[0]=='S' else [])
+u.GetParent.restype=ctypes.c_void_p
+class RECT(ctypes.Structure): _fields_=[(n,ctypes.c_long) for n in('l','t','r','b')]
+class PT(ctypes.Structure): _fields_=[('x',ctypes.c_long),('y',ctypes.c_long)]
+u.GetClientRect.argtypes=[ctypes.c_void_p,ctypes.POINTER(RECT)]; u.ClientToScreen.argtypes=[ctypes.c_void_p,ctypes.POINTER(PT)]
+def jeu():
+    h=u.GetForegroundWindow(); b=ctypes.create_unicode_buffer(200); u.GetWindowTextW(h,b,200)
+    if not('Elite' in b.value and 'Dangerous' in b.value): return None
+    r=RECT(); p=PT(); u.GetClientRect(h,ctypes.byref(r)); u.ClientToScreen(h,ctypes.byref(p)); return p.x,p.y,r.r,r.b
+FOND='#0b1016'; CLE='#010203'; OR='#ff9a3c'; BL='#8fe3ff'; GR='#8a97a5'; VERT='#4be37a'; ROUGE='#ff5a4d'; BLANC='#eef3f7'
+def fenetre(root):
+    w=tk.Toplevel(root); w.withdraw(); w.overrideredirect(True); w.configure(bg=CLE); w.attributes('-topmost',True,'-transparentcolor',CLE,'-alpha',.86)
+    c=tk.Canvas(w,bg=CLE,highlightthickness=0); c.pack(fill='both',expand=True); w.update_idletasks()
+    h=u.GetParent(w.winfo_id()) or w.winfo_id()
+    u.SetWindowLongW(h,-20,u.GetWindowLongW(h,-20)|0x80000|0x20|0x80|0x8000000)   # clics traversants, jamais active
+    return w,c
+root=tk.Tk(); root.withdraw(); P,pc=fenetre(root); T,tc=fenetre(root); B,bc=fenetre(root); C,cc=fenetre(root); vis={P:False,T:False,B:False,C:False}; der={}
+F=lambda t,g='normal': ('Segoe UI',-t,g)
+def montre(w,geo):
+    if geo is None:
+        if vis[w]: w.withdraw(); vis[w]=False
+        return
+    if der.get(w)!=geo: w.geometry(geo); der[w]=geo
+    if not vis[w]: w.deiconify(); w.attributes('-topmost',True); vis[w]=True
+E=Etat(); open(config.etat('ptt.log'),'a').close(); LOG=open(config.etat('ptt.log'),encoding='utf8'); LOG.seek(0,2); texte=None; fin=0; dessin=None
+def sous_titres():
+    global texte,fin
+    for l in LOG.readlines():
+        x=l.strip()[9:]
+        if x.startswith('dit: '): texte=('',x[5:]); fin=time.time()+max(4,len(x)/13)
+    if time.time()>fin: texte=None
+def vir(x,n=1): return f'{x:.{n}f}'.replace('.',',')
+def court(n): return n[len(E.sys)+1:] if E.sys and n.startswith(E.sys+' ') else n
+def alertes(s):
+    """Bandeau rouge : seulement l'urgence la plus grave."""
+    f=s.get('Flags',0); f2=s.get('Flags2',0); t=time.time(); ox=s.get('Oxygen'); pied=f2&1
+    if f>>23&1: return 'INTERCEPTION — gaz à zéro pour te soumettre, puis accélère et fuis'
+    if pied and ox is not None and ox<=.3: return f'OXYGÈNE {ox*100:.0f} % — rentre ou recharge ta batterie'
+    if f2>>7&1: return 'SANTÉ BASSE — utilise un médikit'
+    if not pied and len(E.sur)==4 and E.sur[3]-E.sur[0]<8 and t-E.sur[3]<4: return f"COUPE LA SURCHARGE — elle chauffe et vide le réservoir : {(s.get('Fuel') or {}).get('FuelMain',0):.0f} t"
+    if not pied and f>>20&1: return 'SURCHAUFFE — éloigne-toi de la source de chaleur'
+    if not pied and t-E.attaque<15 and not f>>0&1: return 'TU ES ATTAQUÉ — accélère et saute' if f>>3&1 else 'BOUCLIERS TOMBÉS — fuis maintenant'
+    if not pied and f>>19&1 and not f&1: return 'CARBURANT BAS — recharge sur une étoile K G B F O A M'
+    if f2>>10&1 and pied: return 'FROID EXTRÊME — rentre vite'
+    if f2>>11&1 and pied: return 'CHALEUR EXTRÊME — rentre vite'
+def mode(s):
+    f=s.get('Flags',0); f2=s.get('Flags2',0); sol=s.get('Latitude') is not None; pied=bool(f2&1)
+    if pied: return 'pied' if sol else 'station'
+    if f&1: return 'station'
+    if f>>17&1 and E.cible and not sol: return 'saut'
+    if sol: return 'planete'
+    return 'croisiere' if f>>4&1 else 'espace'
+def plantes(nom,L):
+    if nom in E.marche: L.append(('texte','Déjà visitée','oui : bonus peu probable' if E.marche[nom] else 'non : bonus ×5 possible',ROUGE if E.marche[nom] else VERT))
+    b=E.corps.get(nom)
+    if b:
+        q=[g for g in E.genres[b] if g not in E.faits.get(b,set())]
+        mx=lambda g: max([v for k,v in VAL.items() if k.split()[0]==g],default=0)
+        q.sort(key=lambda g:-mx(g)); L.append(('texte','Reste',', '.join(q) if q else 'tout est fait !',BLANC if q else VERT))
+    elif E.bio.get(nom): L.append(('texte','Plantes',f'{E.bio[nom]} signaux : cartographie pour les connaître',BL))
+def contenu(s):
+    """Lignes a afficher selon la situation."""
+    L=[]; m=mode(s); f=s.get('Flags',0); nom=s.get('BodyName'); carb=(s.get('Fuel') or {}).get('FuelMain'); t=lambda a,b,c=BLANC:L.append(('texte',a,b,c))
+    if f>>11&1 and carb is not None:
+        q=carb/E.plein
+        return [('titre','Recharge en cours',f'{q*100:.0f} %'),('texte','Carburant',f'{carb:.0f} / {E.plein:.0f} t',VERT if q>.98 else BLANC),('texte','Chaleur','éloigne-toi un peu !' if f>>20&1 else 'reste sous 60 %',ROUGE if f>>20&1 else GR),('texte','Ensuite','plein fait : saute' if q>.98 else 'ne bouge pas',VERT if q>.98 else GR)]
+    if m=='pied':
+        if E.n and E.esp:
+            d=None; need=COL.get(E.genre,0)
+            if len(E.pts)==E.n: d=min(vers(s,p)[0] for p in E.pts)
+            L.append(('titre',E.esp,f'{E.n}/3')); L.append(('dist',d,need)); L.append(('code',))
+        if E.navire:
+            d,c=vers(s,E.navire)
+            if d>25: L.append(('fleche','Vaisseau',d,(c-s.get('Heading',0))%360))
+        elif E.parti: t('Vaisseau','reparti en orbite : A, puis « Rappeler vaisseau »',ROUGE)
+        if E.pied:
+            n=int((time.time()-E.pied)/60)
+            if 0<=n<600: t('À pied',f'{n} min'+(' : regarde ta batterie' if n>=10 else ''),OR if n>=10 else GR)
+        ox=s.get('Oxygen')
+        if ox is not None and ox<.95: t('Oxygène',f'{ox*100:.0f} %',ROUGE if ox<=.3 else OR if ox<=.6 else BLANC)
+        plantes(nom,L)
+    elif m=='planete':
+        L.append(('titre',court(nom or 'Planète'),''))
+        g=E.grav.get(nom); a=s.get('Altitude')
+        if g: t('Gravité',vir(g,2)+' g'+(' : descends doucement !' if g>=1 else ''),ROUGE if g>=1 else BLANC)
+        plantes(nom,L)
+        if a is not None and a<500 and not f>>2&1 and not f>>4&1: t('Atterrir',"sors le train d'atterrissage",OR)
+        elif f>>1&1: t('Posé','prêt à débarquer',VERT)
+    elif m=='saut':
+        c=E.cible; ok=(c.get('StarClass') or '?')[0] in 'KGBFOAM' and c.get('StarClass') not in('AeBe','MS'); n=c.get('RemainingJumpsInRoute')
+        L.append(('titre',c['Name'],'')); t('Étoile',f"{c.get('StarClass','?')} : "+('tu pourras recharger' if ok else 'pas de recharge'),VERT if ok else ROUGE)
+        if n: t('Route',f'{n} saut{"s" if n>1 else ""} restant{"s" if n>1 else ""}')
+    elif m=='croisiere':
+        L.append(('titre',E.sys or '',''))
+        v=[court(n) for n,x in E.marche.items() if not x and E.bio.get(n) and n.startswith(E.sys or '?')]
+        if v: t('Intactes',' · '.join(v[:4]),VERT)
+        if E.pop is not None: t('Bonus ×5','possible, système sans population' if not E.pop else 'peu probable, système habité',VERT if not E.pop else GR)
+        if not E.pop and not E.scan: t('À faire','balaye le système (honk)',OR)
+        q=[(n,c) for n,c in sorted(E.bio.items(),key=lambda x:-x[1]) if not(E.corps.get(n) and set(E.genres[E.corps[n]])<=E.faits.get(E.corps[n],set()))]
+        if q: t('Plantes',' · '.join(f'{court(n)} ({c})' for n,c in q[:4]),BL)
+    elif m=='station':
+        if E.vente or E.inconnus: t('À faire','vends tes plantes chez Vista Genomics' if E.vista else 'pas de Vista Genomics ici, garde tes plantes',VERT if E.vista else OR)
+        g=sum(v for a,v in E.ventes if time.time()-a<43200)
+        if g: t('Gagné',f'{vir(g)} M cr en 12 h',VERT)
+    if m!='pied' and carb is not None and carb/E.plein<.5 and carb>0: t('Carburant',f'{carb/E.plein*100:.0f} %',ROUGE if carb/E.plein<.25 else OR)
+    if E.pad and not f&1:
+        if not objectif.lire(): t('Plateforme',str(E.pad),VERT)
+        if not f>>2&1: t('Atterrir',"sors le train d'atterrissage",OR)
+    if E.vente or E.inconnus: t('À vendre',f'{vir(E.vente)} M cr'+(f' + {E.inconnus} autre(s)' if E.inconnus else ''),OR)
+    if m!='pied':
+        o=objectif.lire()
+        if o: t('Objectif',o['station'],OR); t('Étape',objectif.etape(o,E.sys,E.sta,E.pad,s))
+    r=itin.lire()
+    if r and r['i']<len(r['etapes']) and m!='pied': t(f"Étape {r['i']+1}/{len(r['etapes'])}",r['etapes'][r['i']],BL)
+    return L if len(L)>1 or L and L[0][0]!='titre' else []
+def panneau(L,W,c=None):
+    c=c or pc; c.delete('all'); y=12; c.create_rectangle(0,0,W,2000,fill=FOND,outline='',tags='fond'); c.create_rectangle(0,0,3,2000,fill=OR,outline='')
+    for l in L:
+        if l[0]=='titre':
+            c.create_text(16,y,text=l[1],anchor='nw',fill=BLANC,font=F(18,'bold')); c.create_text(W-12,y,text=l[2],anchor='ne',fill=OR,font=F(18,'bold')); y+=28
+        elif l[0]=='dist':
+            d,n=l[1:]
+            if d is None: c.create_text(16,y,text=f'Écart à respecter : {n} m',anchor='nw',fill=GR,font=F(16)); y+=26; continue
+            ok=d>=n; k=VERT if ok else ROUGE
+            c.create_text(16,y,text=f'{d:.0f} m',anchor='nw',fill=k,font=F(34,'bold')); c.create_text(W-12,y+16,text='prélève !' if ok else f'encore {n-d:.0f} m',anchor='ne',fill=k,font=F(16)); y+=46
+            c.create_rectangle(16,y,W-12,y+6,fill='#26313b',outline=''); c.create_rectangle(16,y,16+(W-28)*min(1,d/n if n else 1),y+6,fill=k,outline=''); y+=18
+        elif l[0]=='code':
+            x=16
+            for k,w in ((VERT,'à prélever'),('#5b7dff','trop près'),('#b06bff','autre')):
+                c.create_oval(x,y+5,x+9,y+14,fill=k,outline=''); i=c.create_text(x+14,y,text=w,anchor='nw',fill=GR,font=F(14)); x=c.bbox(i)[2]+14
+            y+=24
+        elif l[0]=='fleche':
+            a=R(l[3]); x0,y0=34,y+20; q=lambda r,t:(x0+r*sin(a+R(t)),y0-r*cos(a+R(t)))
+            c.create_polygon(*q(18,0),*q(16,145),*q(7,180),*q(16,-145),fill=BL,outline='')
+            c.create_text(64,y+2,text=l[1],anchor='nw',fill=GR,font=F(14)); t=f'{l[2]/1000:.1f} km'.replace('.',',') if l[2]>=1000 else f'{l[2]:.0f} m'
+            c.create_text(64,y+17,text=f'{t}  ·  {max(1,round(l[2]/300))} min',anchor='nw',fill=ROUGE if l[2]>1500 else BLANC,font=F(18,'bold')); y+=48
+        else:
+            j=c.create_text(16,y,text=l[1],anchor='nw',fill=GR,font=F(14)); x=max(96,c.bbox(j)[2]+8); i=c.create_text(x,y-2,text=l[2],anchor='nw',fill=l[3],font=F(16),width=W-12-x); y=c.bbox(i)[3]+6
+    return y+6
+def tic():
+    global dessin
+    try:
+        E.suivre(); s=lire_status(); z=jeu(); sous_titres(); fi=fiche.lire()
+        if fi and s and s.get('Flags',0)>>11&1: fi=None  # recharge en cours : la jauge passe devant
+        if fi and E.n and s and s.get('Flags2',0)&1 and s.get('Latitude') is not None: fi=None  # prelevement en cours : la distance passe devant
+        if DEMO and s is not None: demo(s)
+        if z and s is not None and s.get('GuiFocus',0) in(0,None):
+            X,Y,W,H=z; k=contenu(s)
+            if k and not fi:
+                if k!=dessin: dessin=k; demande=panneau(k,300); der['h']=demande
+                montre(P,f"300x{der['h']}+{X+W-316}+{Y+int(H*.36)}")
+            else: montre(P,None); dessin=None
+        elif s is not None: montre(P,None); dessin=None
+        if fi and z:
+            k=[('titre',fi['titre'],'')]+[('texte',a,b,BLANC) for a,b in fi['lignes']]
+            if k!=der.get('f'): der['f']=k; der['fh']=panneau(k,300,cc)
+            montre(C,f"300x{der['fh']}+{z[0]+z[2]-316}+{z[1]+int(z[3]*(.53 if s and s.get('GuiFocus') else .36))}")
+        else: montre(C,None)
+        al=alertes(s) if z and s is not None else None
+        if al:
+            bc.delete('all'); i=bc.create_text(400,9,text=al,anchor='n',fill='white',font=F(19,'bold'),width=780,justify='center'); b=bc.bbox(i); h=b[3]+9
+            bc.create_rectangle(b[0]-18,0,b[2]+18,h,fill='#b3201a',outline=''); bc.tag_raise(i); montre(B,f'800x{h}+{z[0]+z[2]//2-400}+{z[1]+int(z[3]*.27)}')
+        else: montre(B,None)
+        if z and texte:
+            tc.delete('all'); i=tc.create_text(380,10,text=texte[0]+texte[1],anchor='n',justify='center',fill=GR if texte[0] else BLANC,font=F(18),width=730); b=tc.bbox(i)
+            h=b[3]+10; tc.create_rectangle(b[0]-14,0,b[2]+14,h,fill=FOND,outline=''); tc.tag_raise(i); montre(T,f'760x{h}+{z[0]+z[2]//2-380}+{z[1]+int(z[3]*.185)}')
+        else: montre(T,None)
+    except Exception as x: print('erreur',repr(x),flush=True)
+    root.after(250,tic)
+t0=time.time()
+def scenes():
+    S='Exemple AB-C d1'; b=S+' 3 e'; t=time.time(); base=dict(Flags=0,Flags2=0,GuiFocus=0,Fuel={'FuelMain':28})
+    E.sys=S; E.sta=None; E.pad=None; E.pop=0; E.scan=True; E.n=0; E.esp=None; E.vente=0; E.inconnus=0; E.navire=None; E.parti=False; E.pied=None; E.bio={b:7,S+' 2 a':4,S+' 5 c':2}; E.grav={b:.22,S+' 2 a':1.3}; E.corps={b:('d',1)}; E.genres={('d',1):['Bacterium','Cactoida','Stratum','Touradon','Osseus']}; E.faits={('d',1):{'Osseus'}}; E.cible=dict(Name='Exemple suivant',StarClass='K',RemainingJumpsInRoute=3); E.plein=32.; E.attaque=0; E.ventes=[(t,52.7)]; E.vista=True
+    sol=dict(Latitude=12.0,Longitude=30.0,PlanetRadius=1800000,Heading=40,BodyName=b)
+    def pied(d):
+        E.n=2; E.esp='Touradon Triticum'; E.genre='Touradon'; E.pts=[(12.00+d/31416,30.0),(12.02,30.0)]; E.navire=(12.015,30.015); E.pied=t-720; E.vente=20.0
+    return [('Système sans population',lambda:base|dict(Flags=16)),('Saut en cours',lambda:base|dict(Flags=16|1<<17)),('Descente sur une planète',lambda:base|sol|dict(Altitude=400)),
+     ('À pied, trop près',lambda:(pied(90),base|sol|dict(Flags2=1,Oxygen=1))[1]),('À pied, bonne distance',lambda:(pied(230),base|sol|dict(Flags2=1,Oxygen=.55))[1]),
+     ('Vaisseau reparti, oxygène bas',lambda:(pied(230),setattr(E,'navire',None),setattr(E,'parti',True),base|sol|dict(Flags2=1,Oxygen=.22))[3]),
+     ('Interception',lambda:(setattr(E,'vente',30.0),base|dict(Flags=16|1<<23))[1]),('Accostage',lambda:(setattr(E,'vente',30.0),setattr(E,'pad',12),base|dict(Fuel={'FuelMain':7}))[2]),
+     ('En station',lambda:(setattr(E,'vente',30.0),setattr(E,'sta','Station test'),base|dict(Flags=1))[2])]
+def demo(s):
+    global texte
+    k=int((time.time()-t0)/7); n=len(scenes())
+    if k>=n: root.destroy(); os._exit(0)
+    s.clear(); nom,g=scenes()[k]; s.update(g()); texte=('',f'Démonstration {k+1}/{n} : {nom}')
+print('pret',flush=True); tic(); root.mainloop()
