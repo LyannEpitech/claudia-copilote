@@ -1,11 +1,11 @@
 # Transcription locale rapide : Whisper calcule d'habitude sur 30 s de son ; ici la fenetre suit la duree reelle.
 import re,numpy as np
-import faster_whisper.transcribe as tr
+import faster_whisper.transcribe as fwt
 from faster_whisper import WhisperModel
 from claudia import config
 from claudia.config import tr
-_pad=tr.pad_or_trim; _f=3000
-tr.pad_or_trim=lambda x,length=3000,**k:_pad(x,_f,**k)
+_pad=fwt.pad_or_trim; _f=3000
+fwt.pad_or_trim=lambda x,length=3000,**k:_pad(x,_f,**k)
 M=WhisperModel('Systran/faster-whisper-small',device='cpu',compute_type='int8',cpu_threads=8,local_files_only=True)
 HINT=tr('Elite Dangerous : ','Elite Dangerous: ')+(config.VOCABULAIRE+', ' if config.VOCABULAIRE else '')+tr('Vista Genomics, Osseus, Touradon, Frutexa, Stratum, Cactoida, supercroisière, FSD, cap, vaisseau, saut suivant, prochain saut.','Vista Genomics, Osseus, Tussock, Frutexa, Stratum, Cactoida, supercruise, FSD, heading, ship, next jump.')
 FIX=[(r'\b(?:fruit ?t?exas?|frutxa|frut exa)\b','Frutexa'),(r'\b(?:osseux|oseus|oseux)\b','Osseus'),(r'\btouradon\b','Touradon')]
