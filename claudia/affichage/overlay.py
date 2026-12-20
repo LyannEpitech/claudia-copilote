@@ -270,7 +270,7 @@ def tic():
             if (k,fw)!=der.get('f'): der['f']=(k,fw); der['fh']=panneau(k,fw,cc)
             # fiche d'etapes : a gauche, sous la fenetre de discussion et au-dessus des indicateurs d'armes ;
             # dans un menu du jeu, plus etroite, en bas a droite, sous les statistiques des modules
-            montre(C,f"{fw}x{der['fh']}+{z[0]+z[2]-fw-12 if menu else z[0]+16}+{z[1]+int(z[3]*(.60 if menu else .285))}")
+            montre(C,f"{fw}x{der['fh']}+{z[0]+z[2]-fw-12 if menu else z[0]+16}+{z[1]+(max(int(z[3]*.12),min(int(z[3]*.60),z[3]-der['fh']-24)) if menu else int(z[3]*.285))}")
         else: montre(C,None)
         po=pointeur.lire() if z else None
         if po:   # pointeur : cercle qui pulse sur l'element montre, etiquette dessous (dessus en bas d'ecran)

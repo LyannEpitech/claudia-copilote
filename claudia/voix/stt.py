@@ -9,6 +9,7 @@ fwt.pad_or_trim=lambda x,length=3000,**k:_pad(x,_f,**k)
 M=WhisperModel('Systran/faster-whisper-small',device='cpu',compute_type='int8',cpu_threads=8,local_files_only=True)
 BASE=tr('Elite Dangerous : ','Elite Dangerous: ')+(config.VOCABULAIRE+', ' if config.VOCABULAIRE else '')+tr('Vista Genomics, Osseus, Touradon, Frutexa, Stratum, Cactoida, supercroisière, FSD, cap, vaisseau, saut suivant, prochain saut','Vista Genomics, Osseus, Tussock, Frutexa, Stratum, Cactoida, supercruise, FSD, heading, ship, next jump')
 JEU=tr(', Kestrel Mk II, Krait, Chieftain, Crusader, Corsair, Anaconda, Python, Cobra, Viper, Eagle, Sidewinder, Mandalay, Felicity Farseer, Deciat, multicanon, laser à impulsion, processeurs chimiques, négociant, prime, balise de navigation, pips, ingénieur.',', Kestrel Mk II, Krait, Chieftain, Crusader, Corsair, Anaconda, Python, Cobra, Viper, Eagle, Sidewinder, Mandalay, Felicity Farseer, Deciat, multicannon, pulse laser, chemical processors, material trader, bounty, nav beacon, pips, engineer.')
+PREFIXE=''   # mots ajoutes devant pour une transcription (ex. les ordres vocaux)
 def hint():
     """Mots a reconnaitre : la base, le vocabulaire du jeu, ceux de etat/vocabulaire.txt et l'objectif en cours."""
     x=BASE+JEU
@@ -17,7 +18,7 @@ def hint():
     try:
         import json; o=json.load(open(config.etat('objectif.json'),encoding='utf8')); x+=f" {o['systeme']}, {o['station']}."
     except (OSError,ValueError,KeyError): pass
-    return x[:900]
+    return (PREFIXE+x)[:900]
 FIX=[(r'\b(?:fruit ?t?exas?|frutxa|frut exa)\b','Frutexa'),(r'\b(?:osseux|oseus|oseux)\b','Osseus'),(r'\btouradon\b','Touradon'),
      (r'\bfar ?(?:sir|sire|seer|sière|cyr)\b','Farseer'),(r'\b(?:stieftain|chef ?tain|chieftaine)\b','Chieftain'),
      (r"\b(?:l'?orchestre|kestrelle|kestrel)\s*(?:l?mk ?2|mark ?(?:2|deux)|mk ?ii)\b",'Kestrel Mk II'),(r'\bstarr?\s?(?:steak|stick|sitis)\w*\b','Star Citizen'),

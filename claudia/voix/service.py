@@ -140,9 +140,9 @@ def ecrit(r):
     with open(config.etat('inbox.txt'),'a',encoding='utf8') as f: f.write('VOIX: '+r+'\n')
 def stt1(a):
     with VT:
-        h=stt.HINT; stt.HINT=ordres.AMORCE+h
+        stt.PREFIXE=ordres.AMORCE
         try: return transcrire(a)[0]
-        finally: stt.HINT=h
+        finally: stt.PREFIXE=''
 def traite(FQ):
     E=eveil.Eveil(stt1); fait=-1
     while True:

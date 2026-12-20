@@ -24,7 +24,7 @@ NOMS = {
     'basicmissilerack': 'lance-missiles', 'dumbfiremissilerack': 'lance-missiles non guidés', 'mininglaser': 'laser minier',
     'shieldbooster': 'survolteur de bouclier', 'heatsinklauncher': 'éjecteur de dissipateur', 'chafflauncher': 'lanceur de paillettes',
     'electroniccountermeasure': 'CME', 'crimescanner': 'scanner de mandats', 'cloudscanner': 'analyseur de sillage',
-    'cargoscanner': 'scanner de cargaison', 'pointdefence': 'défense ponctuelle',
+    'cargoscanner': 'scanner de cargaison', 'pointdefence': 'défense ponctuelle', 'detailedsurfacescanner': 'sonde de cartographie détaillée',
 }
 
 
@@ -43,7 +43,9 @@ def lisible(sym, prix):
             nom = NOMS.get(m[1], m[1])
             code = f'{m[3]}{NOTE.get(int(m[4]), "?")}'
         else:
-            nom, code = s, ''
+            m = re.match(r'(?:int|hpt)_(\w+?)(?:_(tiny|small|medium|large|huge|size\d))?$', s)
+            nom = NOMS.get(m[1], m[1]) if m else s
+            code = ''
     p = 'butin de mercenaire (pas en crédits)' if not prix else f'{prix:,} cr'.replace(',', ' ')
     return f'{code:9} {nom:38} {p}'
 
