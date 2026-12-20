@@ -44,30 +44,34 @@ def text(a):
     with VT: r,refait=transcrire(a*min(20,.8/p))
     log(f'{a.size/16000:.1f} s, pic {p:.3f}, calcul {time.time()-t:.1f} s{" (refait)" if refait else ""} : {r}'); return r
 
-import json,glob,os,threading,base64,subprocess
+import json,glob,os,threading,base64,subprocess,ctypes
 from math import radians,cos,hypot
 import queue,wave,re,importlib
-Q=queue.Queue(); gen=0
-def say(x): log('dit: '+x); Q.put((gen,x))
+Q=queue.Queue(); gen=0; prio_en_cours=False
+def say(x,prio=False): log('dit: '+x); Q.put((gen,x,prio))
+def mci(c):  # lecture par MCI (winmm) : on sait vraiment quand le son se termine
+    b=ctypes.create_unicode_buffer(128); ctypes.windll.winmm.mciSendStringW(c,b,128,None); return b.value
 def hush():
     global gen
-    gen+=1; winsound.PlaySound(None,0)
+    gen+=1; mci('stop claudia')
 def speaker():
     from piper_tts import PiperVoice,SynthesisConfig
     v=PiperVoice.load(str(config.VOIX)); cfg=SynthesisConfig(length_scale=.9); k=0
     b''.join(c.audio_int16_bytes for c in v.synthesize(tr('Prêt.','Ready.'),cfg))
     log('piper pret'); ready.set()
     while True:
-        g,x=Q.get()
+        global prio_en_cours
+        g,x,pr=Q.get()
         if g!=gen: continue
         try:
-            t=time.time(); pcm=b''.join(c.audio_int16_bytes for c in v.synthesize(x,cfg)); k^=1; fn=config.etat(f'voix{k}.wav')
+            t=time.time(); pcm=b''.join(c.audio_int16_bytes for c in v.synthesize(x,cfg)); k^=1; fn=os.path.join(os.environ.get('TEMP','.'),f'claudia_voix{k}.wav')  # chemin court : MCI refuse les chemins trop longs
             with wave.open(fn,'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(v.config.sample_rate); f.writeframes(pcm)
             log(f'voix calculee en {time.time()-t:.2f} s')
             if g!=gen: continue
-            winsound.PlaySound(fn,winsound.SND_FILENAME|winsound.SND_ASYNC)
-            end=time.time()+len(pcm)/2/v.config.sample_rate+.15
-            while time.time()<end and g==gen: time.sleep(.02)
+            prio_en_cours=pr; mci('close claudia'); mci(f'open "{fn}" type waveaudio alias claudia'); mci('play claudia')
+            # attend la vraie fin du son (et pas une duree estimee) : une annonce ne peut plus couper une phrase
+            while g==gen and mci('status claudia mode')=='playing': time.sleep(.03)
+            mci('close claudia'); prio_en_cours=False; time.sleep(.2)
         except Exception as e: log(f'erreur voix {e!r}'); winsound.Beep(300,150)
 ready=threading.Event()
 def status():
@@ -117,7 +121,13 @@ def watch():
 def outbox():
     while True:
         for p in sorted(glob.glob(config.etat('out/*.txt'))):
-            try: x=open(p,encoding='utf8').read().strip(); os.remove(p); x and say(x)
+            try:
+                x=open(p,encoding='utf8').read().strip(); os.remove(p)
+                if not x: continue
+                if os.path.basename(p).startswith('p'):  # reponse de Claude : passe avant les annonces, qui sont abandonnees
+                    if not prio_en_cours: hush()
+                    say(x,True)
+                else: say(x)
             except OSError: pass
         time.sleep(.1)
 from claudia.ordres import ordres

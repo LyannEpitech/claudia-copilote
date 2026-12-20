@@ -1,5 +1,5 @@
 # Objectif station : python -m claudia.affichage.objectif set "Systeme" "Station" "quoi faire" | stop | voir
-import json,os,sys
+import json,os,sys,time
 from claudia import config
 from claudia.config import tr
 F=config.etat('objectif.json')
@@ -17,7 +17,14 @@ def etape(o,sysn,station,pad,s):
     if not la: return tr(f"Saute vers {o['systeme']}",f"Jump to {o['systeme']}")
     if f>>4&1: return tr('Vise la station, gaz en zone bleue à 0:07','Aim at the station, throttle in the blue at 0:07') if n.casefold()==o['station'].casefold() else tr('Cible la station (panneau gauche)','Target the station (left panel)')
     if pad: return tr(f'Pose-toi : plateforme {pad}',f'Land: pad {pad}')
-    return tr("Demande l'accostage à moins de 7,5 km",'Request docking within 7.5 km')
+    if n.casefold()==o['station'].casefold(): return tr("Demande l'accostage à moins de 7,5 km",'Request docking within 7.5 km')
+    return tr('Cible la station (panneau gauche)','Target the station (left panel)')
+def suivre(station,docke):
+    """Objectif atteint (a quai a la bonne station) : garde 2 minutes l'affichage 'Arrive', puis l'efface tout seul."""
+    o=lire()
+    if not o or not station or station.casefold()!=o['station'].casefold() or not docke: return
+    if 'atteint' not in o: o['atteint']=time.time(); json.dump(o,open(F,'w',encoding='utf8'),ensure_ascii=False)
+    elif time.time()-o['atteint']>120 and os.path.exists(F): os.remove(F)
 if __name__=='__main__':
     sys.stdout.reconfigure(encoding='utf-8'); a=sys.argv[1:]; c=a[0] if a else 'voir'
     if c=='set':

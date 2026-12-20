@@ -17,9 +17,10 @@ SERVICES = {
     'affichage': ['claudia.affichage.overlay'],
     'decouverte': ['claudia.journal.decouverte'],
     'route': ['claudia.navigation.connu', 'veille'],  # envoie les noms des systemes de la route a EDSM et Spansh
+    'verdict': ['claudia.journal.verdict'],  # apres le detecteur D, dit si le systeme vaut un scan (nom envoye a EDSM)
 }
 ANGLAIS = {'voice': 'voix', 'announcements': 'annonces', 'overlay': 'affichage', 'discovery': 'decouverte', 'start': 'demarrer', 'stop': 'arreter', 'status': 'etat'}
-DEFAUT = ['voix', 'annonces', 'affichage', 'decouverte']
+DEFAUT = ['voix', 'annonces', 'affichage', 'decouverte', 'verdict']
 PIDS = config.etat('services.json')
 SANS_FENETRE = 0x08000000
 

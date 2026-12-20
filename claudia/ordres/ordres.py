@@ -54,13 +54,15 @@ def etat():
         try: return json.load(open(config.jeu('Status.json'),encoding='utf8'))
         except Exception: time.sleep(.05)
     return {}
-QUAI,POSE,TRAIN,SUPER,ARMES,PHARES,MASSE,SAUT,NAVIRE=1,2,4,16,64,256,1<<16,1<<30,1<<24
+QUAI,POSE,TRAIN,SUPER,ARMES,PHARES,MASSE,SAUT,NAVIRE,NUIT=1,2,4,16,64,256,1<<16,1<<30,1<<24,1<<28
 # (motif, raccourci, bit d'etat, valeur voulue, interdit si, phrase de reussite, deja fait)
 BASC=[
  (r'(?:sor[st]?\w*|deploie|descen\w+|baisse) (?:le |les |mon |ton )?(?:train|trains)','LandingGearToggle',TRAIN,1,QUAI|POSE|SUPER,tr('Train sorti.','Gear down.'),tr('Le train est déjà sorti.','The gear is already down.')),
  (r'(?:rentr\w+|ranger?|remont\w+|lever?|retract\w+) (?:le |les |mon |ton )?(?:train|trains)','LandingGearToggle',TRAIN,0,QUAI|POSE|SUPER,tr('Train rentré.','Gear up.'),tr('Le train est déjà rentré.','The gear is already up.')),
  (r'(?:allum\w+|mets?) (?:les |tes |mes |la |des )?(?:phares?|lumieres?)','ShipSpotLightToggle',PHARES,1,0,tr('Phares allumés.','Lights on.'),tr('Les phares sont déjà allumés.','The lights are already on.')),
  (r'(?:eteins?|eteindre|coupe\w*) (?:les |tes |mes |la )?(?:phares?|lumieres?)','ShipSpotLightToggle',PHARES,0,0,tr('Phares éteints.','Lights off.'),tr('Les phares sont déjà éteints.','The lights are already off.')),
+ (r'(?:(?:active|allume|mets?|met|lance|passe en) )?(?:la |ma |ta )?(?:vision|vue) (?:nocturne|de nuit|option|auction)','NightVisionToggle',NUIT,1,0,tr('Vision nocturne activée.','Night vision on.'),tr('La vision nocturne est déjà active.','Night vision is already on.')),
+ (r'(?:desactive|coupe|eteins?|arrete|enleve|retire) (?:la |ma |ta )?(?:vision|vue) (?:nocturne|de nuit|option|auction)','NightVisionToggle',NUIT,0,0,tr('Vision nocturne coupée.','Night vision off.'),tr('La vision nocturne est déjà coupée.','Night vision is already off.')),
  (r'(?:sor[st]?\w*|deploie) (?:les |mes |tes )?(?:armes?|points? d.emports?)','DeployHardpointToggle',ARMES,1,QUAI|POSE|SUPER,tr('Armes sorties.','Weapons deployed.'),tr('Les armes sont déjà sorties.','The weapons are already deployed.')),
  (r'(?:rentr\w+|ranger?|retract\w+) (?:les |mes |tes )?(?:armes?|points? d.emports?)','DeployHardpointToggle',ARMES,0,QUAI|POSE|SUPER,tr('Armes rentrées.','Weapons retracted.'),tr('Les armes sont déjà rentrées.','The weapons are already retracted.')),
  (r'(?:passe|lance|entre|va|active|mets)\w* (?:en |la |toi en )*super ?(?:navigation|croisiere)','Supercruise',SUPER,1,QUAI|POSE|MASSE|TRAIN|ARMES,None,tr('Tu es déjà en super-navigation.','You are already in supercruise.')),
@@ -74,8 +76,8 @@ def plat(t):
 def _plat(t): return re.sub(r'[^a-z ]+',' ',unicodedata.normalize('NFD',t.lower().replace("'",' ').replace('’',' ')).encode('ascii','ignore').decode()).strip()
 QUESTION=re.compile(r'\b(est ce|comment|pourquoi|combien|quand|quel\w*|ou est|peut on|tu penses|faut il|je dois|c est quoi|si je|ne|pas)\b')
 POLI=re.compile(r'^(?:tu peux |peux tu |est ce que tu peux |vas y |allez |ok |s il te plait )+|(?: s il te plait| stp| merci)+$')
-AMORCE=anglais.AMORCE if config.LANGUE=='en' else 'Claudia, saut suivant. Claudia, prochain saut. Claudia, sors le train. Claudia, rentre le train. Claudia, allume les phares. Claudia, éteins les phares. Claudia, tout aux moteurs. Claudia, tout aux boucliers. Claudia, lance un dissipateur. Claudia, propulseurs à 75%. '  # exemples donnes a Whisper : il ecrit alors les ordres correctement
-TYPES=['sors le train','rentre le train','allume les phares','eteins les phares','sors les armes','rentre les armes','tout aux moteurs','tout aux boucliers','tout aux armes','equilibre l energie','lance un dissipateur','dissipateur','saut suivant','prochain saut','lance le saut','passe en super navigation','sors de super navigation','coupe les gaz','groupe suivant','ouvre la carte de la galaxie','ouvre la carte du systeme','ferme la carte de la galaxie','ferme la carte du systeme','vitesse a cent pour cent','vitesse a soixante quinze pour cent','vitesse a cinquante pour cent','vitesse a zero']
+AMORCE=anglais.AMORCE if config.LANGUE=='en' else 'Claudia, saut suivant. Claudia, prochain saut. Claudia, sors le train. Claudia, rentre le train. Claudia, allume les phares. Claudia, éteins les phares. Claudia, active la vision nocturne. Claudia, cible l\'ennemi suivant. Claudia, tout aux moteurs. Claudia, tout aux boucliers. Claudia, lance un dissipateur. Claudia, propulseurs à 75%. '  # exemples donnes a Whisper : il ecrit alors les ordres correctement
+TYPES=['sors le train','rentre le train','allume les phares','eteins les phares','active la vision nocturne','desactive la vision nocturne','cible le vaisseau devant moi','cible l ennemi suivant','cible la plus grosse menace','sors les armes','rentre les armes','tout aux moteurs','tout aux boucliers','tout aux armes','equilibre l energie','lance un dissipateur','dissipateur','saut suivant','prochain saut','lance le saut','passe en super navigation','sors de super navigation','coupe les gaz','groupe suivant','ouvre la carte de la galaxie','ouvre la carte du systeme','ferme la carte de la galaxie','ferme la carte du systeme','vitesse a cent pour cent','vitesse a soixante quinze pour cent','vitesse a cinquante pour cent','vitesse a zero']
 def recolle(p):
     "Rattrape une transcription un peu fausse ou collee (sautsuivant) ; l'ecart avec le 2e choix evite les contresens."
     from difflib import SequenceMatcher as S
@@ -94,7 +96,7 @@ def ordre(t):
 def _ordre(p):
     act=None
     for b in BASC:
-        if re.fullmatch(b[0]+r'(?: d atterrissage| du vaisseau| maintenant| tout de suite)*',p): act=b; break
+        if re.fullmatch(b[0]+r'(?: (?:d |a |de l )?(?:atterrissage|aterrissage|terrissage)| du vaisseau| maintenant| tout de suite)*',p): act=b; break
     en=None
     if not act:
         if re.fullmatch(r'(?:equilibre|repartis?|remets?|reinitialise)\w*(?: (?:l |les |la |en )*(?:energie|puissance|pips|equilibre))?',p): en=('ResetPowerDistribution',tr('Énergie équilibrée.','Power balanced.'))
@@ -111,6 +113,10 @@ def _ordre(p):
     elif re.fullmatch(r'(?:change de groupe|groupe)(?: (?:d armes? |d.armes? |de tir )?(?:suivant)?)?',p): simple=('CycleFireGroupNext',QUAI,tr('Groupe suivant.','Next fire group.'))
     elif (c:=re.fullmatch(r'(?:ouvr\w*|affiche|montre|va sur|ferm\w*|quitte|sors de)? ?(?:moi )?(?:la |le )?(?:(?:carte|map) ?)(?:de |du |de la |la )?(galaxie|galactique|galaxy|systeme)',p)): simple=('GalaxyMapOpen' if c[1][0]=='g' else 'SystemMapOpen',0,tr('Carte ouverte.','Map opened.'))
     elif re.fullmatch(r'(?:cible|vise|selectionne) (?:le |la )?(?:systeme |etape )?(?:suivant|prochaine?|suivante)(?: systeme| etape)?',p): simple=('TargetNextRouteSystem',QUAI,tr('Système suivant ciblé.','Next system targeted.'))
+    elif re.fullmatch(r'(?:cibler?|vise[rz]?|selectionner?|verrouiller?) (?:le |un |au |l )?(?:(?:vaisseau |ennemi |celui )?(?:qui est )?(?:juste )?(?:devant|en face)(?: de)?(?: moi| nous)?)',p): simple=('SelectTarget',QUAI,tr('Cible devant.','Target ahead.'))
+    elif re.fullmatch(r'(?:(?:cibler?|vise[rz]?|selectionner?|verrouiller?) )?(?:l |un |le |au )?(?:(?:prochain |autre )(?:ennemi|hostile)|(?:ennemi|hostile|vaisseau ennemi) suivant)|(?:cibler?|vise[rz]?|selectionner?|verrouiller?) (?:l |un |le )(?:ennemi|hostile|vaisseau ennemi)',p): simple=('CycleNextHostileTarget',QUAI,tr('Ennemi suivant.','Next hostile.')) if raccourci('CycleNextHostileTarget') else ('CycleNextTarget',QUAI,tr('Cible suivante.','Next target.'))  # sans touche dediee : cible suivante, hostile ou non
+    elif re.fullmatch(r'(?:change de cible|(?:cible )?(?:le )?(?:vaisseau suivant|prochain vaisseau))',p): simple=('CycleNextTarget',QUAI,tr('Cible suivante.','Next target.'))
+    elif re.fullmatch(r'(?:(?:cibler?|vise[rz]?|selectionner?|verrouiller?) )?(?:la |le )?(?:(?:plus )?(?:gros|grosse|grand|grande) (?:menace|danger)|menace principale)|(?:cibler?|vise[rz]?|selectionner?|verrouiller?) (?:la |le |l )?(?:menace|danger|attaquant)',p): simple=('SelectHighestThreat',QUAI,tr('Menace ciblée.','Threat targeted.'))
     if not(act or en or simple): return None
     s=etat(); f=s.get('Flags',0)
     if ESSAI is None and not devant(): return tr("Le jeu n'est pas au premier plan.",'The game is not in front.')
@@ -134,6 +140,7 @@ def _ordre(p):
             if g&b: return m
     if simple: return gene(simple[1]) or (simple[2] if touche(simple[0]) else non)
     _,n,bit,veut,interdit,fait,deja=act
+    if bit==NUIT and f&QUAI: return tr('Vision nocturne basculée.','Night vision toggled.') if touche(n) else non  # a quai, le jeu ne donne pas l'etat
     if bool(f&bit)==bool(veut): return deja
     r=gene(interdit)
     if r: return r

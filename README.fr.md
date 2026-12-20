@@ -109,6 +109,8 @@ Avec la touche, l'ordre seul suffit. Avec le mot d'appel : « Claudia, sors le t
 | --- | --- |
 | sors / rentre le train | train d'atterrissage |
 | allume / éteins les phares | phares |
+| active / désactive la vision nocturne | vision nocturne |
+| cible le vaisseau devant moi / l'ennemi suivant / la plus grosse menace | sélection d'une cible, sans tirer |
 | sors / rentre les armes | points d'emport, sans tirer |
 | énergie aux moteurs / boucliers / armes | un cran d'énergie, à répéter au besoin |
 | équilibre l'énergie | répartition égale |
@@ -132,6 +134,10 @@ Tous se lancent avec `.\.venv\Scripts\python.exe -m …` depuis le dossier du pr
 | `claudia.navigation.itin` | itinéraire par étapes (`set`, `csv`, `voir`, `passer`, `stop`) |
 | `claudia.affichage.objectif` | station à rejoindre, avec l'action suivante |
 | `claudia.affichage.fiche` | texte libre à l'écran |
+| `claudia.affichage.pointeur` | cercle et étiquette sur un endroit de la fenêtre du jeu, en % de sa taille (`pointeur 70 40 "texte" [s]`, `stop`) |
+| `claudia.journal.cible` | verdict sur les vaisseaux ciblés aujourd'hui (Claudia le dit aussi en direct, une fois par vaisseau, après le scan) |
+| `claudia.journal.equipement` | modules en vente à la station ; prix 0 = butin de mercenaire, pas des crédits |
+| `claudia.veille` | une seule écoute pour Claude : messages vocaux et moments de discussion, dans le même flux |
 | `claudia.journal.bilan` | corps et signaux du système actuel |
 | `claudia.journal.cap` | distance et cap vers un point |
 | `claudia.navigation.connu` | systèmes de la route absents d'EDSM et de Spansh |
@@ -199,7 +205,7 @@ Les services sont des processus séparés qui se parlent par des fichiers du dos
 
 ```
 micro -> voix.service -> ordre reconnu -> touche du jeu
-                      -> autre phrase  -> inbox.txt -> voix.ecoute -> Claude Code
+                      -> autre phrase  -> inbox.txt -> veille (voix.ecoute + journal.bavard) -> Claude Code
 journal du jeu -> annonces, affichage
 annonces, Claude -> out/*.txt -> voix.service -> haut-parleurs
 ```

@@ -17,6 +17,12 @@ REGLES = [(re.compile(a), b) for a, b in (
     (rf'{_}{TRAIN} (?:up|in)|(?:raise|retract|lift|put up|pull up) {_}{TRAIN}(?: up)?|(?:put|pull) {_}{TRAIN} up', 'rentre le train'),
     (rf'{_}{PHARES} on|(?:turn|switch|put) on {_}{PHARES}|(?:turn|switch|put) {_}{PHARES} on', 'allume les phares'),
     (rf'{_}{PHARES} off|(?:turn|switch|put) off {_}{PHARES}|(?:turn|switch|put) {_}{PHARES} off|kill {_}{PHARES}', 'eteins les phares'),
+    (rf'{_}night ?vision(?: on)?|(?:activate|enable|turn on|switch on) {_}night ?vision|(?:turn|switch) {_}night ?vision on', 'active la vision nocturne'),
+    (rf'{_}night ?vision off|(?:deactivate|disable|turn off|switch off) {_}night ?vision|(?:turn|switch) {_}night ?vision off', 'desactive la vision nocturne'),
+    (r'(?:target|select|lock|lock on) (?:to )?(?:the )?(?:ship |enemy )?(?:ahead|in front)(?: of (?:me|us))?', 'cible le vaisseau devant moi'),
+    (r'(?:(?:target|select|lock|lock on) (?:to )?)?(?:the )?next (?:enemy|hostile|hostile ship|enemy ship)', 'cible l ennemi suivant'),
+    (r'(?:(?:target|select) (?:the )?next ship|next target|(?:switch|change) targets?)', 'cible le vaisseau suivant'),
+    (r'(?:target|select|lock|lock on) (?:to )?(?:the )?(?:highest|biggest|main|greatest) threat', 'cible la plus grosse menace'),
     (rf'(?:deploy|extend|draw) {_}{ARMES}|{_}{ARMES} (?:out|deployed)', 'sors les armes'),
     (rf'(?:retract|stow|put away|withdraw) {_}{ARMES}|put {_}{ARMES} away|{_}{ARMES} (?:in|away|retracted)', 'rentre les armes'),
     (rf'(?:enter|engage|start|activate|go (?:in)?to|go in|jump (?:in)?to) {SUPER}', 'passe en super navigation'),
@@ -36,7 +42,7 @@ NIVEAU = {'one hundred': 'cent', 'a hundred': 'cent', 'hundred': 'cent', 'full':
           'three quarter': 'soixante quinze', 'three quarters': 'soixante quinze', 'fifty': 'cinquante', 'half': 'cinquante'}
 CARTE = re.compile(r'(?:(open|show|display|bring up|pull up|go to|close|exit|leave|hide) )?(?:me )?(?:the |my )?(galaxy|galactic|system) map')
 # well-formed orders, used to catch a slightly wrong transcription
-TYPES = ['landing gear down', 'landing gear up', 'lower the landing gear', 'raise the landing gear', 'turn on the lights', 'turn off the lights', 'deploy weapons', 'retract weapons',
+TYPES = ['landing gear down', 'landing gear up', 'lower the landing gear', 'raise the landing gear', 'turn on the lights', 'turn off the lights', 'night vision on', 'night vision off', 'target the ship ahead', 'target the next enemy', 'target the highest threat', 'deploy weapons', 'retract weapons',
          'deploy hardpoints', 'retract hardpoints', 'power to engines', 'power to shields', 'power to weapons', 'balance power', 'launch a heat sink', 'heat sink', 'next jump',
          'enter supercruise', 'exit supercruise', 'cut the throttle', 'next fire group', 'open the galaxy map', 'open the system map', 'close the galaxy map', 'close the system map',
          'full throttle', 'throttle to one hundred percent', 'throttle to seventy five percent', 'throttle to fifty percent', 'target the next system']

@@ -36,6 +36,8 @@ class OrdresAnglais(unittest.TestCase):
                 ('Raise the landing gear, please', 'LandingGearToggle', o.TRAIN),
                 ('Lights on', 'ShipSpotLightToggle', 0), ('Turn off the lights', 'ShipSpotLightToggle', o.PHARES),
                 ('Can you turn the lights on?', 'ShipSpotLightToggle', 0),
+                ('Target the ship ahead', 'SelectTarget', 0), ('Next enemy', 'CycleNextHostileTarget', 0), ('Next target', 'CycleNextTarget', 0), ('Target the highest threat', 'SelectHighestThreat', 0),
+                ('Night vision on', 'NightVisionToggle', 0), ('Turn off night vision', 'NightVisionToggle', o.NUIT),
                 ('Deploy hardpoints', 'DeployHardpointToggle', 0), ('Put away the weapons', 'DeployHardpointToggle', o.ARMES),
                 ('Launch a heat sink', 'DeployHeatSink', 0), ('Heatsink!', 'DeployHeatSink', 0),
                 ('Next jump', 'HyperSuperCombination', 0), ('Jump', 'HyperSuperCombination', 0),

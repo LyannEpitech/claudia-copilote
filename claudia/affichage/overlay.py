@@ -3,7 +3,8 @@ import calendar,ctypes,json,os,sys,time,tkinter as tk,tkinter.font as tkf
 from math import radians as R,degrees as D,sin,cos,atan2,acos
 from claudia import config
 from claudia.config import tr
-from claudia.affichage import fiche,objectif
+from claudia.affichage import fiche,objectif,pointeur
+from claudia.journal.cible import juger
 from claudia.journal.especes import COL,VAL
 from claudia.navigation import itin
 sys.stdout.reconfigure(encoding='utf-8')
@@ -16,7 +17,7 @@ def vers(s,p):
     d=r*acos(max(-1,min(1,sin(R(a))*sin(R(la))+cos(R(a))*cos(R(la))*cos(dl))))
     return d,D(atan2(sin(dl)*cos(R(la)),cos(R(a))*sin(R(la))-sin(R(a))*cos(R(la))*cos(dl)))%360
 class Etat:
-    def __init__(s): s.genres={}; s.faits={}; s.corps={}; s.vente=0.; s.inconnus=0; s.navire=None; s.esp=None; s.genre=None; s.n=0; s.pts=[]; s.f=None; s.chemin=None; s.direct=False; s.sys=None; s.sta=None; s.pad=None; s.pop=None; s.bio={}; s.grav={}; s.scan=False; s.pied=None; s.parti=False; s.ventes=[]; s.cible=None; s.plein=32.; s.interd=0; s.attaque=0; s.vista=False; s.niveau=0; s.sur=[]; s.marche={}
+    def __init__(s): s.genres={}; s.faits={}; s.corps={}; s.vente=0.; s.inconnus=0; s.navire=None; s.esp=None; s.genre=None; s.n=0; s.pts=[]; s.f=None; s.chemin=None; s.direct=False; s.sys=None; s.sta=None; s.pad=None; s.pop=None; s.bio={}; s.grav={}; s.scan=False; s.pied=None; s.parti=False; s.ventes=[]; s.cible=None; s.plein=32.; s.interd=0; s.attaque=0; s.vista=False; s.niveau=0; s.sur=[]; s.marche={}; s.jug=None
     def event(s,e):
         k=e.get('event')
         t0=calendar.timegm(time.strptime(e['timestamp'],'%Y-%m-%dT%H:%M:%SZ'))
@@ -32,6 +33,7 @@ class Etat:
         elif k=='Disembark': s.pied=t0 if e.get('OnPlanet') else None
         elif k=='Embark': s.pied=None; s.parti=False
         elif k=='FSDTarget': s.cible=e
+        elif k=='ShipTargeted': s.jug=(juger(e),t0) if e.get('TargetLocked') else None
         elif k=='Loadout': s.plein=e.get('FuelCapacity',{}).get('Main',32.)
         elif k=='Interdicted': s.interd=t0
         elif k=='UnderAttack' and e.get('Target')=='You': s.attaque=t0
@@ -88,15 +90,22 @@ def jeu():
     h=u.GetForegroundWindow(); b=ctypes.create_unicode_buffer(200); u.GetWindowTextW(h,b,200)
     if not('Elite' in b.value and 'Dangerous' in b.value): return None
     r=RECT(); p=PT(); u.GetClientRect(h,ctypes.byref(r)); u.ClientToScreen(h,ctypes.byref(p)); return p.x,p.y,r.r,r.b
-FOND='#0b1016'; CLE='#010203'; OR='#ff9a3c'; BL='#8fe3ff'; GR='#8a97a5'; VERT='#4be37a'; ROUGE='#ff5a4d'; BLANC='#eef3f7'
+FOND='#06131b'; BORD='#1d4c60'; TRAIT='#143341'; TRAME='#0a1c26'; ACC='#5fd8ff'; CLE='#010203'; OR='#ff9a3c'; BL='#8fe3ff'; GR='#79a6b8'; VERT='#4be37a'; ROUGE='#ff5a4d'; BLANC='#e2f6ff'   # style hologramme bleu clair, comme les boucliers du cockpit
 def fenetre(root):
     w=tk.Toplevel(root); w.withdraw(); w.overrideredirect(True); w.configure(bg=CLE); w.attributes('-topmost',True,'-transparentcolor',CLE,'-alpha',.86)
     c=tk.Canvas(w,bg=CLE,highlightthickness=0); c.pack(fill='both',expand=True); w.update_idletasks()
     h=u.GetParent(w.winfo_id()) or w.winfo_id()
     u.SetWindowLongW(h,-20,u.GetWindowLongW(h,-20)|0x80000|0x20|0x80|0x8000000)   # clics traversants, jamais active
     return w,c
-root=tk.Tk(); root.withdraw(); P,pc=fenetre(root); T,tc=fenetre(root); B,bc=fenetre(root); C,cc=fenetre(root); vis={P:False,T:False,B:False,C:False}; der={}
+def avant():
+    """Fenetre active avant le demarrage ; si c'etait un ancien affichage (titre 'tk') ou rien, le jeu."""
+    h=u.GetForegroundWindow(); b=ctypes.create_unicode_buffer(200); u.GetWindowTextW(ctypes.c_void_p(h),b,200)
+    return h if h and b.value not in('','tk') else u.FindWindowW('FrontierDevelopmentsAppWinClass',None)
+u.FindWindowW.restype=ctypes.c_void_p; AVANT=avant()
+root=tk.Tk(); root.withdraw(); P,pc=fenetre(root); T,tc=fenetre(root); B,bc=fenetre(root); C,cc=fenetre(root); G,gc=fenetre(root); Q,qc=fenetre(root); vis={P:False,T:False,B:False,C:False,G:False,Q:False}; der={}
 F=lambda t,g='normal': ('Segoe UI',-t,g)
+FK=('Bahnschrift SemiBold',-11); FT=('Bahnschrift SemiBold',-19); FL=('Bahnschrift',-12); FV=('Segoe UI',-15); FD=('Bahnschrift SemiBold',-36)   # polices : titres, libelles, valeurs, grands chiffres
+gc.create_polygon(24,4,45,41,3,41,fill=FOND,outline=BL,width=3); gc.create_text(24,28,text='!',fill=BL,font=F(22,'bold'))   # froid extreme : petit triangle, sans voix
 def montre(w,geo):
     if geo is None:
         if vis[w]: w.withdraw(); vis[w]=False
@@ -122,7 +131,6 @@ def alertes(s):
     if not pied and f>>20&1: return tr('SURCHAUFFE — éloigne-toi de la source de chaleur','OVERHEATING — move away from the heat source')
     if not pied and t-E.attaque<15 and not f>>0&1: return tr('TU ES ATTAQUÉ — accélère et saute','UNDER ATTACK — boost and jump') if f>>3&1 else tr('BOUCLIERS TOMBÉS — fuis maintenant','SHIELDS DOWN — run now')
     if not pied and f>>19&1 and not f&1: return tr('CARBURANT BAS — recharge sur une étoile K G B F O A M','FUEL LOW — scoop from a K G B F O A M star')
-    if f2>>10&1 and pied: return tr('FROID EXTRÊME — rentre vite','EXTREME COLD — head back fast')
     if f2>>11&1 and pied: return tr('CHALEUR EXTRÊME — rentre vite','EXTREME HEAT — head back fast')
 def mode(s):
     f=s.get('Flags',0); f2=s.get('Flags2',0); sol=s.get('Latitude') is not None; pied=bool(f2&1)
@@ -183,6 +191,8 @@ def contenu(s):
         if E.vente or E.inconnus: t(tr('À faire','To do'),tr('vends tes plantes chez Vista Genomics','sell your samples at Vista Genomics') if E.vista else tr('pas de Vista Genomics ici, garde tes plantes','no Vista Genomics here, keep your samples'),VERT if E.vista else OR)
         g=sum(v for a,v in E.ventes if time.time()-a<43200)
         if g: t(tr('Gagné','Earned'),tr(f'{vir(g)} M cr en 12 h',f'{vir(g)} M cr in 12 h'),VERT)
+    if m=='espace' and E.jug and E.jug[0] and time.time()-E.jug[1]<90:
+        p,nv=E.jug[0]; t(tr('Cible','Target'),p,ROUGE if nv in(2,None) else OR if nv==1 else VERT)
     if m!='pied' and carb is not None and carb/E.plein<.5 and carb>0: t(tr('Carburant','Fuel'),f'{carb/E.plein*100:.0f} %',ROUGE if carb/E.plein<.25 else OR)
     if E.pad and not f&1:
         if not objectif.lire(): t(tr('Plateforme','Pad'),str(E.pad),VERT)
@@ -194,57 +204,93 @@ def contenu(s):
     r=itin.lire()
     if r and r['i']<len(r['etapes']) and m!='pied': t(tr(f"Étape {r['i']+1}/{len(r['etapes'])}",f"Stop {r['i']+1}/{len(r['etapes'])}"),r['etapes'][r['i']],BL)
     return L if len(L)>1 or L and L[0][0]!='titre' else []
+def arrondi(c,x1,y1,x2,y2,r,**kw):
+    """Rectangle aux coins arrondis."""
+    p=[x1+r,y1,x2-r,y1,x2,y1,x2,y1+r,x2,y2-r,x2,y2,x2-r,y2,x1+r,y2,x1,y2,x1,y2-r,x1,y1+r,x1,y1]
+    return c.create_polygon(p,smooth=True,splinesteps=16,**kw)
+def holo(c,W,h,r=10):
+    """Fond hologramme : trame de lignes fines, liseré, coins lumineux."""
+    for z in range(5,h-3,4): c.tag_lower(c.create_line(4,z,W-5,z,fill=TRAME))
+    c.tag_lower(arrondi(c,1,1,W-2,h,r,fill=FOND,outline=BORD))
+    for x,y,dx,dy in((1,1,1,1),(W-2,1,-1,1),(1,h,1,-1),(W-2,h,-1,-1)): c.create_line(x+dx*16,y,x,y,x,y+dy*16,fill=ACC,width=2)
 def panneau(L,W,c=None):
-    c=c or pc; c.delete('all'); y=12; c.create_rectangle(0,0,W,2000,fill=FOND,outline='',tags='fond'); c.create_rectangle(0,0,3,2000,fill=OR,outline='')
+    c=c or pc; c.delete('all'); y=14
+    lib=[l[1] for l in L if l[0]=='texte' and l[1] and not l[1].isdigit()]
+    col=min(118,max([c.bbox(c.create_text(0,0,text=x.upper(),font=FL,anchor='nw'))[2] for x in lib],default=0)+30); c.delete('all')
     for l in L:
         if l[0]=='titre':
-            c.create_text(16,y,text=l[1],anchor='nw',fill=BLANC,font=F(18,'bold')); c.create_text(W-12,y,text=l[2],anchor='ne',fill=OR,font=F(18,'bold')); y+=28
+            c.create_text(18,y,text='◢ CLAUDIA',anchor='nw',fill=ACC,font=FK); y+=16
+            d=c.create_text(W-16,y,text=l[2],anchor='ne',fill=ACC,font=FT) if l[2] else None; dx=c.bbox(d)[0]-10 if d else W-16
+            i=c.create_text(18,y,text=l[1],anchor='nw',fill=BLANC,font=FT,width=dx-18); y=c.bbox(i)[3]+8
+            c.create_line(18,y,W-16,y,fill=TRAIT); c.create_line(18,y,62,y,fill=ACC,width=2); y+=12
         elif l[0]=='dist':
             d,n=l[1:]
-            if d is None: c.create_text(16,y,text=tr(f'Écart à respecter : {n} m',f'Distance to keep: {n} m'),anchor='nw',fill=GR,font=F(16)); y+=26; continue
+            if d is None: c.create_text(18,y,text=tr(f'Écart à respecter : {n} m',f'Distance to keep: {n} m'),anchor='nw',fill=GR,font=FV); y+=26; continue
             ok=d>=n; k=VERT if ok else ROUGE
-            c.create_text(16,y,text=f'{d:.0f} m',anchor='nw',fill=k,font=F(34,'bold')); c.create_text(W-12,y+16,text=tr('prélève !','sample!') if ok else tr(f'encore {n-d:.0f} m',f'{n-d:.0f} m to go'),anchor='ne',fill=k,font=F(16)); y+=46
-            c.create_rectangle(16,y,W-12,y+6,fill='#26313b',outline=''); c.create_rectangle(16,y,16+(W-28)*min(1,d/n if n else 1),y+6,fill=k,outline=''); y+=18
+            c.create_text(18,y,text=f'{d:.0f} m',anchor='nw',fill=k,font=FD); c.create_text(W-16,y+18,text=tr('prélève !','sample!') if ok else tr(f'encore {n-d:.0f} m',f'{n-d:.0f} m to go'),anchor='ne',fill=k,font=FV); y+=48
+            arrondi(c,18,y,W-16,y+6,3,fill=TRAIT,outline=''); p=(W-34)*min(1,d/n if n else 1)
+            if p>6: arrondi(c,18,y,18+p,y+6,3,fill=k,outline='')
+            y+=18
         elif l[0]=='code':
-            x=16
+            x=18
             for k,w in ((VERT,tr('à prélever','sample')),('#5b7dff',tr('trop près','too close')),('#b06bff',tr('autre','other'))):
-                c.create_oval(x,y+5,x+9,y+14,fill=k,outline=''); i=c.create_text(x+14,y,text=w,anchor='nw',fill=GR,font=F(14)); x=c.bbox(i)[2]+14
+                c.create_oval(x,y+5,x+9,y+14,fill=k,outline=''); i=c.create_text(x+14,y+1,text=w,anchor='nw',fill=GR,font=FL); x=c.bbox(i)[2]+14
             y+=24
         elif l[0]=='fleche':
-            a=R(l[3]); x0,y0=34,y+20; q=lambda r,t:(x0+r*sin(a+R(t)),y0-r*cos(a+R(t)))
-            c.create_polygon(*q(18,0),*q(16,145),*q(7,180),*q(16,-145),fill=BL,outline='')
-            c.create_text(64,y+2,text=l[1],anchor='nw',fill=GR,font=F(14)); t=vir(l[2]/1000)+' km' if l[2]>=1000 else f'{l[2]:.0f} m'
-            c.create_text(64,y+17,text=f'{t}  ·  {max(1,round(l[2]/300))} min',anchor='nw',fill=ROUGE if l[2]>1500 else BLANC,font=F(18,'bold')); y+=48
+            a=R(l[3]); x0,y0=38,y+21; q=lambda r,t:(x0+r*sin(a+R(t)),y0-r*cos(a+R(t)))
+            c.create_oval(x0-21,y0-21,x0+21,y0+21,outline=TRAIT,width=2); c.create_polygon(*q(17,0),*q(15,145),*q(6,180),*q(15,-145),fill=BL,outline='')
+            c.create_text(70,y+3,text=l[1].upper(),anchor='nw',fill=GR,font=FL); t=vir(l[2]/1000)+' km' if l[2]>=1000 else f'{l[2]:.0f} m'
+            c.create_text(70,y+18,text=f'{t}  ·  {max(1,round(l[2]/300))} min',anchor='nw',fill=ROUGE if l[2]>1500 else BLANC,font=FT); y+=52
+        elif l[1].isdigit():  # etape numerotee : pastille
+            i=c.create_text(50,y,text=l[2],anchor='nw',fill=l[3],font=FV,width=W-16-50); b=c.bbox(i)
+            c.create_oval(18,y+1,38,y+21,outline=ACC,width=2); c.create_text(28,y+11,text=l[1],fill=ACC,font=FK); y=max(b[3],y+22)+8
         else:
-            j=c.create_text(16,y,text=l[1],anchor='nw',fill=GR,font=F(14)); x=max(96,c.bbox(j)[2]+8); i=c.create_text(x,y-2,text=l[2],anchor='nw',fill=l[3],font=F(16),width=W-12-x); y=c.bbox(i)[3]+6
-    return y+6
+            c.create_text(18,y+3,text=(l[1] or '').upper(),anchor='nw',fill=GR,font=FL); i=c.create_text(col,y,text=l[2],anchor='nw',fill=l[3],font=FV,width=W-16-col); y=c.bbox(i)[3]+8
+    y+=6; holo(c,W,y)
+    return y+2
 def tic():
     global dessin
     try:
         E.suivre(); s=lire_status(); z=jeu(); sous_titres(); fi=fiche.lire()
+        if s and not DEMO: objectif.suivre(E.sta,s.get('Flags',0)&1)
         if fi and s and s.get('Flags',0)>>11&1: fi=None  # recharge en cours : la jauge passe devant
         if fi and E.n and s and s.get('Flags2',0)&1 and s.get('Latitude') is not None: fi=None  # prelevement en cours : la distance passe devant
         if DEMO and s is not None: demo(s)
         if z and s is not None and s.get('GuiFocus',0) in(0,None):
             X,Y,W,H=z; k=contenu(s)
-            if k and not fi:
-                if k!=dessin: dessin=k; demande=panneau(k,300); der['h']=demande
-                montre(P,f"300x{der['h']}+{X+W-316}+{Y+int(H*.36)}")
+            if k:  # panneau de situation : a droite, entre l'arc des armes et le bord
+                if k!=dessin: dessin=k; demande=panneau(k,280); der['h']=demande
+                montre(P,f"280x{der['h']}+{X+W-296}+{Y+int(H*.30)}")
             else: montre(P,None); dessin=None
         elif s is not None: montre(P,None); dessin=None
+        if fi and s and s.get('GuiFocus',0)>=6: fi=None  # cartes et autres ecrans pleins : la fiche cacherait tout ; services de station (5) : fiche a droite
         if fi and z:
+            menu=bool(s and s.get('GuiFocus')); fw=230 if menu else 264
             k=[('titre',fi['titre'],'')]+[('texte',a,b,BLANC) for a,b in fi['lignes']]
-            if k!=der.get('f'): der['f']=k; der['fh']=panneau(k,300,cc)
-            montre(C,f"300x{der['fh']}+{z[0]+z[2]-316}+{z[1]+int(z[3]*(.53 if s and s.get('GuiFocus') else .36))}")
+            if (k,fw)!=der.get('f'): der['f']=(k,fw); der['fh']=panneau(k,fw,cc)
+            # fiche d'etapes : a gauche, sous la fenetre de discussion et au-dessus des indicateurs d'armes ;
+            # dans un menu du jeu, plus etroite, en bas a droite, sous les statistiques des modules
+            montre(C,f"{fw}x{der['fh']}+{z[0]+z[2]-fw-12 if menu else z[0]+16}+{z[1]+int(z[3]*(.60 if menu else .285))}")
         else: montre(C,None)
+        po=pointeur.lire() if z else None
+        if po:   # pointeur : cercle qui pulse sur l'element montre, etiquette dessous (dessus en bas d'ecran)
+            qc.delete('all'); W2,H2=340,170; cx,cy=W2//2,(118 if po['y']>.75 else 52); r=26+6*abs((time.time()*2)%2-1)
+            for k,w in((r+10,1),(r,4)): qc.create_oval(cx-k,cy-k,cx+k,cy+k,outline=OR if w>1 else ACC,width=w)
+            if po['texte']:
+                ty=8 if po['y']>.75 else 96; i=qc.create_text(cx,ty+6,text=po['texte'],anchor='n',fill=BLANC,font=FV,width=W2-30,justify='center'); b=qc.bbox(i)
+                arrondi(qc,b[0]-10,b[1]-6,b[2]+10,b[3]+6,8,fill=FOND,outline=OR,width=2); qc.tag_raise(i)
+            montre(Q,f"{W2}x{H2}+{z[0]+int(z[2]*po['x'])-cx}+{z[1]+int(z[3]*po['y'])-cy}")
+        else: montre(Q,None)
         al=alertes(s) if z and s is not None else None
         if al:
-            bc.delete('all'); i=bc.create_text(400,9,text=al,anchor='n',fill='white',font=F(19,'bold'),width=780,justify='center'); b=bc.bbox(i); h=b[3]+9
-            bc.create_rectangle(b[0]-18,0,b[2]+18,h,fill='#b3201a',outline=''); bc.tag_raise(i); montre(B,f'800x{h}+{z[0]+z[2]//2-400}+{z[1]+int(z[3]*.27)}')
+            bc.delete('all'); i=bc.create_text(412,11,text=al,anchor='n',fill='white',font=('Bahnschrift SemiBold',-20),width=740,justify='center'); b=bc.bbox(i); h=b[3]+11
+            arrondi(bc,b[0]-46,1,b[2]+20,h,10,fill='#a8211b',outline='#ff6b5e',width=2); bc.create_text(b[0]-24,(h+1)//2,text='⚠',fill='white',font=F(18,'bold')); bc.tag_raise(i); montre(B,f'824x{h+2}+{z[0]+z[2]//2-412}+{z[1]+int(z[3]*.27)}')
         else: montre(B,None)
+        froid=z and s is not None and s.get('Flags2',0)&1 and s.get('Flags2',0)>>10&1
+        montre(G,f'48x46+{z[0]+z[2]-64}+{z[1]+int(z[3]*.29)}' if froid else None)
         if z and texte:
-            tc.delete('all'); i=tc.create_text(380,10,text=texte[0]+texte[1],anchor='n',justify='center',fill=GR if texte[0] else BLANC,font=F(18),width=730); b=tc.bbox(i)
-            h=b[3]+10; tc.create_rectangle(b[0]-14,0,b[2]+14,h,fill=FOND,outline=''); tc.tag_raise(i); montre(T,f'760x{h}+{z[0]+z[2]//2-380}+{z[1]+int(z[3]*.185)}')
+            tc.delete('all'); i=tc.create_text(380,11,text=texte[0]+texte[1],anchor='n',justify='center',fill=GR if texte[0] else BLANC,font=F(18),width=700); b=tc.bbox(i)
+            h=b[3]+11; w=b[2]-b[0]+44; tc.move(i,w//2-380,0); holo(tc,w,h); tc.tag_raise(i); montre(T,f'{w}x{h+2}+{z[0]+z[2]//2-w//2}+{z[1]+int(z[3]*.185)}')
         else: montre(T,None)
     except Exception as x: print('erreur',repr(x),flush=True)
     root.after(250,tic)
@@ -265,4 +311,9 @@ def demo(s):
     k=int((time.time()-t0)/7); n=len(scenes())
     if k>=n: root.destroy(); os._exit(0)
     s.clear(); nom,g=scenes()[k]; s.update(g()); texte=('',tr(f'Démonstration {k+1}/{n} : {nom}',f'Demo {k+1}/{n}: {nom}'))
+def rendre():
+    """Tk prend le premier plan au demarrage : on le rend a la fenetre d'avant, sinon le jeu perd le clavier."""
+    h=u.GetForegroundWindow(); p=ctypes.c_ulong(); u.GetWindowThreadProcessId(ctypes.c_void_p(h),ctypes.byref(p))
+    if AVANT and p.value==os.getpid(): u.SetForegroundWindow(ctypes.c_void_p(AVANT))
+for d in(100,500,1500): root.after(d,rendre)
 print('pret',flush=True); tic(); root.mainloop()

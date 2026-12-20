@@ -4,12 +4,13 @@ from math import radians as R,degrees as D,sin,cos,atan2
 from claudia import config
 from claudia.config import tr
 from claudia.journal.especes import VAL
+from claudia.journal.cible import juger
 from claudia.navigation import itin
 sys.stdout.reconfigure(encoding='utf-8',errors='replace')
 os.makedirs(config.etat('out'),exist_ok=True); TEST='test' in sys.argv
 live=False; n=0; genres={}; faits={}; grav={}; invendu=0.; inconnus=0; cours=None; navire=None; coque=1.; scoop=False
 def fr(x): x=f'{x:.1f}'.replace('.0',''); return tr(x.replace('.',' virgule '),x)
-nbio={}; verdict=set()
+nbio={}; verdict=set(); jugees=set()   # jugees : cibles deja annoncees (pilote, vaisseau)
 PRIS={'n':0}
 def dire(x):
     global n
@@ -81,6 +82,9 @@ def event(e):
         m=etape(itin.reprise)
         if m: dire(m)
     elif k=='FuelScoop' and e['Total']>=cap-.1: dire(tr('Plein terminé.','Tank full.'))
+    elif k=='ShipTargeted':
+        j=juger(e); c=(e.get('PilotName'),e.get('Ship'))
+        if j and c not in jugees: jugees.add(c); dire(j[0])
     elif k=='UnderAttack' and e.get('Target')=='You': alerte(tr('Tu es attaqué !','You are under attack!'))
     elif k=='ShieldState' and not e['ShieldsUp']: alerte(tr('Boucliers tombés !','Shields down!'))
     elif k=='HullDamage' and e.get('PlayerPilot') and e['Health']<coque-.1: coque=e['Health']; dire(tr(f'Coque à {round(coque*100)} pour cent.',f'Hull at {round(coque*100)} percent.'))
@@ -121,7 +125,6 @@ def combi(s):
         for x in (.9,.6,.3,.15):
             if o<x<=ox: dire(tr(f"Oxygène à {round(o*100)} pour cent. Recharge ta batterie ou rentre.",f'Oxygen at {round(o*100)} percent. Recharge your battery or head back.')+retour(s)); break
         ox=o
-    if f2>>10&1: alerte(tr('Froid extrême.','Extreme cold.'))
     if f2>>11&1: alerte(tr('Chaleur extrême.','Extreme heat.'))
 live=True; cible=None; vu=0
 print('pret',invendu,cours,navire,flush=True)

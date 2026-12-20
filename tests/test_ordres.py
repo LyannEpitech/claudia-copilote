@@ -36,6 +36,31 @@ class Ordres(unittest.TestCase):
             with self.subTest(phrase):
                 self.assertEqual(self.dit(phrase)[1], [touche])
 
+    def test_train_mal_entendu(self):
+        self.assertEqual(self.dit('rentre le train à terrissage', o.TRAIN)[1], ['LandingGearToggle'])
+
+    def test_vision_nocturne(self):
+        for phrase in ('active la vision nocturne', "Tu peux activer la vision nocturne ?", 'vision nocturne', 'active la vision option'):
+            with self.subTest(phrase):
+                self.assertEqual(self.dit(phrase)[1], ['NightVisionToggle'])
+                self.assertEqual(self.dit(phrase, o.NUIT)[1], [])
+        self.assertEqual(self.dit('désactive la vision nocturne', o.NUIT)[1], ['NightVisionToggle'])
+        self.assertEqual(self.dit('désactive la vision nocturne')[1], [])
+        self.assertEqual(self.dit('désactive la vision nocturne', o.QUAI), ('Vision nocturne basculée.', ['NightVisionToggle']))
+
+    def test_cibles(self):
+        for phrase, touche in {'cible le vaisseau devant moi': 'SelectTarget', 'cible devant': 'SelectTarget', "cible l'ennemi suivant": 'CycleNextHostileTarget',
+                               'ennemi suivant': 'CycleNextHostileTarget', 'cible la plus grosse menace': 'SelectHighestThreat', 'plus grand menace': 'SelectHighestThreat', 'grand menace': 'SelectHighestThreat', 'menace principale': 'SelectHighestThreat', 'cible le vaisseau suivant': 'CycleNextTarget', 'change de cible': 'CycleNextTarget',
+                               'cible le système suivant': 'TargetNextRouteSystem'}.items():
+            with self.subTest(phrase):
+                self.assertEqual(self.dit(phrase)[1], [touche])
+                self.assertEqual(self.dit(phrase, o.QUAI)[1], [])
+        with mock.patch.object(o, 'raccourci', lambda n: None if 'Hostile' in n else ('Keyboard', 'Key_F6')):
+            self.assertEqual(self.dit('ennemi suivant'), ('Cible suivante.', ['CycleNextTarget']))
+        for phrase in ("attaque l'ennemi suivant", "tire sur l'ennemi devant moi"):
+            with self.subTest(phrase):
+                self.assertEqual(self.dit(phrase), (None, []))
+
     def test_energie(self):
         self.assertEqual(self.dit('tout aux moteurs')[1], ['IncreaseEnginesPower'])
         self.assertEqual(self.dit("équilibre l'énergie")[1], ['ResetPowerDistribution'])

@@ -109,6 +109,8 @@ With the key, the order alone is enough. With the wake word: "Claudia, gear down
 | --- | --- |
 | gear down / gear up | landing gear |
 | lights on / lights off | ship lights |
+| night vision on / night vision off | night vision |
+| target the ship ahead / the next enemy / the highest threat | selects a target, never fires |
 | deploy / retract weapons, hardpoints | hardpoints, without firing |
 | power to engines / shields / weapons | one pip, repeat if needed |
 | balance power | even distribution |
@@ -132,6 +134,10 @@ Run them with `.\.venv\Scripts\python.exe -m …` from the project folder. Modul
 | `claudia.navigation.itin` | route by stops (`set`, `csv`, `show`, `skip`, `stop`) |
 | `claudia.affichage.objectif` | station to reach, with the next action |
 | `claudia.affichage.fiche` | free text on screen |
+| `claudia.affichage.pointeur` | ring and label on a spot of the game window, in % of its size (`pointeur 70 40 "text" [s]`, `stop`) |
+| `claudia.journal.cible` | verdict on the ships targeted today (Claudia also says it live, once per ship, after the scan) |
+| `claudia.journal.equipement` | modules sold at the station; price 0 means mercenary loot, not credits |
+| `claudia.veille` | one listener for Claude: voice messages and moments to chat, in a single stream |
 | `claudia.journal.bilan` | bodies and signals in the current system |
 | `claudia.journal.cap` | distance and heading to a point |
 | `claudia.navigation.connu` | systems on the route missing from EDSM and Spansh |
@@ -202,7 +208,7 @@ Services are separate processes that talk through files in the `etat` folder:
 
 ```
 microphone -> voix.service -> recognised order -> game key
-                           -> other sentence   -> inbox.txt -> voix.ecoute -> Claude Code
+                           -> other sentence   -> inbox.txt -> veille (voix.ecoute + journal.bavard) -> Claude Code
 game journal -> announcements, overlay
 announcements, Claude -> out/*.txt -> voix.service -> speakers
 ```
