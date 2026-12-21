@@ -132,7 +132,7 @@ Run them with `.\.venv\Scripts\python.exe -m …` from the project folder. Modul
 | --- | --- |
 | `claudia.services status` | what is running |
 | `claudia.navigation.itin` | route by stops (`set`, `csv`, `show`, `skip`, `stop`) |
-| `claudia.affichage.objectif` | station to reach, with the next action |
+| `claudia.affichage.objectif` | station or planet to reach, with the next action |
 | `claudia.affichage.fiche` | free text on screen |
 | `claudia.affichage.pointeur` | ring and label on a spot of the game window, in % of its size (`pointeur 70 40 "text" [s]`, `stop`) |
 | `claudia.journal.cible` | verdict on the ships targeted today (Claudia also says it live, once per ship, after the scan) |

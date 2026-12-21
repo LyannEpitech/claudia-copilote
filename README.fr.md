@@ -132,7 +132,7 @@ Tous se lancent avec `.\.venv\Scripts\python.exe -m …` depuis le dossier du pr
 | --- | --- |
 | `claudia.services etat` | ce qui tourne |
 | `claudia.navigation.itin` | itinéraire par étapes (`set`, `csv`, `voir`, `passer`, `stop`) |
-| `claudia.affichage.objectif` | station à rejoindre, avec l'action suivante |
+| `claudia.affichage.objectif` | station ou planète à rejoindre, avec l'action suivante |
 | `claudia.affichage.fiche` | texte libre à l'écran |
 | `claudia.affichage.pointeur` | cercle et étiquette sur un endroit de la fenêtre du jeu, en % de sa taille (`pointeur 70 40 "texte" [s]`, `stop`) |
 | `claudia.journal.cible` | verdict sur les vaisseaux ciblés aujourd'hui (Claudia le dit aussi en direct, une fois par vaisseau, après le scan) |

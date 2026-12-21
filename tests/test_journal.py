@@ -81,6 +81,22 @@ class Fichiers(unittest.TestCase):
         self.assertEqual(objectif.etape(o, 'Beta', None, None, {}), 'Saute vers Alpha')
         self.assertEqual(objectif.etape(o, 'Alpha', None, 12, {}), 'Pose-toi : plateforme 12')
         self.assertEqual(objectif.etape(o, 'Alpha', 'Port Exemple', None, {}), 'Arrivé ! Vends.')
+        self.assertEqual(objectif.etape(o, 'Alpha', None, None, {}), 'Cible Port Exemple (panneau gauche)')
+
+    def test_objectif_planete(self):
+        o = dict(systeme='Alpha', station='Alpha 1 c', faire='Phosphore.')
+        pres = {'BodyName': 'Alpha 1 c', 'Flags': 0}
+        self.assertEqual(objectif.etape(o, 'Alpha', None, None, pres), 'Pose-toi sur un coin plat')
+        self.assertEqual(objectif.etape(o, 'Alpha', None, None, dict(pres, Flags=1 << 1)), 'Arrivé ! Phosphore.')
+        self.assertEqual(objectif.etape(o, 'Alpha', None, None, dict(pres, Flags=1 << 26)), 'Arrivé ! Phosphore.')
+        self.assertEqual(objectif.etape(o, 'Beta', None, None, pres), 'Saute vers Alpha')
+
+    def test_objectif_planete_efface(self):
+        json.dump(dict(systeme='Alpha', station='Alpha 1 c', faire=''), open(objectif.F, 'w', encoding='utf8'))
+        objectif.suivre(None, False, 'Alpha 1 c', False)
+        self.assertNotIn('atteint', objectif.lire())
+        objectif.suivre(None, False, 'Alpha 1 c', True)
+        self.assertIn('atteint', objectif.lire())
 
 
 class Config(unittest.TestCase):

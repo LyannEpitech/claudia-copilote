@@ -252,7 +252,7 @@ def tic():
     global dessin
     try:
         E.suivre(); s=lire_status(); z=jeu(); sous_titres(); fi=fiche.lire()
-        if s and not DEMO: objectif.suivre(E.sta,s.get('Flags',0)&1)
+        if s and not DEMO: objectif.suivre(E.sta,s.get('Flags',0)&1,s.get('BodyName'),bool(s.get('Flags',0)>>1&1 or s.get('Flags',0)>>26&1))
         if fi and s and s.get('Flags',0)>>11&1: fi=None  # recharge en cours : la jauge passe devant
         if fi and E.n and s and s.get('Flags2',0)&1 and s.get('Latitude') is not None: fi=None  # prelevement en cours : la distance passe devant
         if DEMO and s is not None: demo(s)
